@@ -15,7 +15,7 @@ function blNormLine(l){l=l&&typeof l==='object'?l:{};const n=k=>{const v=+String
   item:String(l.item||''),spec:String(l.spec||''),orderNo:String(l.orderNo||''),qty:n('qty'),price:n('price'),vat:l.vat==='inc'?'inc':'ex',total:n('total'),memo:String(l.memo||''),autoQty:n('autoQty'),autoPrice:n('autoPrice'),...(l.sFrom?{sFrom:String(l.sFrom)}:{}),...(l.sDest?{sDest:String(l.sDest)}:{}),...(l.sMemo?{sMemo:String(l.sMemo)}:{}),...(l.excl?{excl:l.excl==='dup'?'dup':'del',exclAt:String(l.exclAt||'')}:{})}}
 // 청구서 전용 출고 줄 (오더 없는 출고 · 수동 청구서): 청구 내역에는 영향 없음, 출고 내역에만 표시
 function blNormShip(x){x=x&&typeof x==='object'?x:{};return {id:String(x.id||uid()),date:/^\d{4}-\d{2}-\d{2}$/.test(x.date||'')?x.date:'',item:String(x.item||''),orderNo:String(x.orderNo||''),qty:+x.qty||0,from:String(x.from||''),dest:String(x.dest||''),memo:String(x.memo||'')}}
-function blNormBill(b){b=b&&typeof b==='object'?b:{};const ym=/^\d{4}-\d{2}$/.test(b.ym||'')?b.ym:blCurYm(),client=String(b.client||'');return {id:String(b.id||blKey(ym,client)),label:String(b.label||'').trim(),own:(Array.isArray(b.own)?b.own:[]).map(String).filter(Boolean),created:String(b.created||''),ym,client,auto:b.auto!==false,manual:!!b.manual,locked:!!b.locked,lockedAt:String(b.lockedAt||''),
+function blNormBill(b){b=b&&typeof b==='object'?b:{};const ym=/^\d{4}-\d{2}$/.test(b.ym||'')?b.ym:blCurYm(),client=String(b.client||'');return {id:String(b.id||blKey(ym,client)),label:String(b.label||'').trim(),own:(Array.isArray(b.own)?b.own:[]).map(String).filter(Boolean),xm:(Array.isArray(b.xm)?b.xm:[]).filter(x=>x&&/^\d{4}-\d{2}$/.test(x.ym||'')&&x.ref).map(x=>({id:String(x.id||uid()),ym:x.ym,ref:String(x.ref),at:String(x.at||'')})),created:String(b.created||''),ym,client,auto:b.auto!==false,manual:!!b.manual,locked:!!b.locked,lockedAt:String(b.lockedAt||''),
  issue:/^\d{4}-\d{2}-\d{2}$/.test(b.issue||'')?b.issue:'',dest:String(b.dest||''),memo:String(b.memo||''),lines:(Array.isArray(b.lines)?b.lines:[]).map(blNormLine),ships:(Array.isArray(b.ships)?b.ships:[]).map(blNormShip),frozen:b.frozen&&typeof b.frozen==='object'?b.frozen:null}}
 function blLoad(r){const o=r&&!Array.isArray(r)&&r.bills&&typeof r.bills==='object'?r.bills:{};bills={};
  // 예전 데이터(키 '월|거래처', id 없음) → id = 키 그대로(기본 청구서). id가 그 달·거래처와 안 맞거나 겹치면 안전하게 다시 매김
@@ -46,7 +46,7 @@ function blSplitBy(o,S){if(S.length!==1)return null;const x=S[0],F=finalShips(o)
  const lockM=m=>LK.has(m)||(b=>b&&b.locked)(bills[blOwner(m,o.client,o.id)]);
  let rem=tot-lq;const P={};ms.forEach(m=>{if(lockM(m))return;const q=Math.max(0,Math.min(D[m],rem));P[m]=q;rem-=q});
  const sm=blSlYm(x,o);if(rem>1e-6&&sm&&!lockM(sm))P[sm]=(P[sm]||0)+rem;return {P,D,lk:[...LK].sort()}}
-function blAuto(ym){const R={},add=(c,e)=>(R[c]=R[c]||[]).push(e),ON=new Set();
+function blAuto0(ym){const R={},add=(c,e)=>(R[c]=R[c]||[]).push(e),ON=new Set();
  // 매출 행을 오더번호로 한 번만 묶어 둠 (오더마다 매출 전체를 훑으면 오더×매출×달 수만큼 느려짐)
  const SI=new Map();sales.forEach(x=>{const k=blNk(x.orderNo);if(!k)return;const l=SI.get(k);if(l)l.push(x);else SI.set(k,[x])});
  orders.forEach(o=>{if(!o.client)return;const sh=finalShips(o).filter(s=>blDate(s.date).slice(0,7)===ym&&+s.qty),k=blNk(o.no);if(k)ON.add(k);
@@ -67,6 +67,20 @@ function blAuto(ym){const R={},add=(c,e)=>(R[c]=R[c]||[]).push(e),ON=new Set();
   const p=blPrice(o);add(o.client,{ref:o.id,orderNo:o.no,item:o.item||o.no,spec:blSpec(o),unit:o.unit||'YD',qty:SH.reduce((a,s)=>a+s.qty,0),price:p.price,priceSrc:p.src,ships:SH})});
  sales.forEach(x=>{if(!x.client||(x.orderNo&&ON.has(blNk(x.orderNo)))||blSlYm(x)!==ym)return;
   add(x.client,{ref:'s:'+x.id,orderNo:x.orderNo,item:x.item||x.fabric||'-',spec:x.color,unit:'YD',qty:+x.qty||0,price:x.sample?0:+x.unitPrice||0,sample:!!x.sample,priceSrc:x.sample?'샘플':'매출 관리',sl:1,ships:[]})});return R}
+// ---- 다른 달로 나눈 자동 줄 (청구서 b.xm=[{id,ym:원래 달,ref:원래 ref}]) ----
+// 원래 달: 그 줄은 청구에서 빠지고(출고는 그대로) '제외됨'에 'N월로 옮김'으로 보임 → 되돌리기 = 옮기기 취소
+// b.ym 달: 같은 매출 행 값 그대로 매출 연동 줄(ref '원래ref|@원래달')로 들어옴 → 매출 관리를 고치면 따라 바뀌고, 자동 계산을 다시 해도 원래 달로 돌아가지 않음
+const blXRef=(ref,ym)=>ref+'|@'+ym,blXOf=ref=>{const m=/^(.*)\|@(\d{4}-\d{2})$/.exec(String(ref||''));return m?{ref:m[1],ym:m[2]}:null};
+function blXmAll(){const R=[];Object.values(bills).forEach(b=>(b.xm||[]).forEach(x=>R.push({...x,key:b.id,tym:b.ym,client:b.client})));return R}
+function blXFind(L,ref){return L.find(a=>!a.shipOnly&&a.ref===ref)||(String(ref).includes('|')?null:L.find(a=>!a.shipOnly&&blBase(a.ref)===ref&&L.filter(x=>!x.shipOnly&&blBase(x.ref)===ref).length===1))}
+function blAuto(ym){const R=blAuto0(ym),X=blXmAll().filter(x=>x.ym!==x.tym&&(x.ym===ym||x.tym===ym));if(!X.length)return R;
+ X.filter(x=>x.ym===ym).forEach(x=>{const a=blXFind(R[x.client]||[],x.ref);if(a&&!a.mvTo)a.mvTo={ym:x.tym,key:x.key,id:x.id,at:x.at}});
+ const IN=X.filter(x=>x.tym===ym),S0={};
+ IN.forEach(x=>{const S=(S0[x.ym]=S0[x.ym]||blAuto0(x.ym))[x.client]||[],a=blXFind(S,x.ref);if(!a)return;const o=orders.find(o=>o.id===blBase(a.ref));let mq=0;const oth={};
+  if(o)finalShips(o).forEach(s=>{const m=blDate(s.date).slice(0,7),q=+s.qty||0;if(!m||!q)return;if(m===ym)mq+=q;else oth[m]=(oth[m]||0)+q});
+  (R[x.client]=R[x.client]||[]).push({...a,ref:blXRef(x.ref,x.ym),xFrom:x.ym,xRef:x.ref,ships:[],split:0,oid:o?o.id:a.oid,mq,oth})});
+ // 이 달 출고만 있던 오더(청구 줄 없는 출고 경고)는 옮겨 온 줄이 그 수량을 채우면 경고 안 냄
+ Object.values(R).forEach(L=>L.forEach(a=>{if(!a.shipOnly||!a.sIn)return;const q=L.filter(x=>x.xFrom&&blBase(x.ref)===a.ref).reduce((t,x)=>t+(+x.qty||0),0);if(q&&q+1e-6>=a.ships.reduce((t,s)=>t+s.qty,0))a.sIn=null}));return R}
 // 포함 금액: 총액이 기준. 공급가액=총액/1.1(원 반올림), 부가세=총액-공급가액(합이 항상 총액)
 function blCalc(l){if(l.vat==='inc'){const tot=won1(l.total),s=won1(tot/1.1);return {sup:s,vat:tot-s,tot}}const s=won1((+l.qty||0)*(+l.price||0)),v=vat10(s);return {sup:s,vat:v,tot:s+v}}
 // ---- 여러 장 청구서 ----
@@ -85,7 +99,7 @@ const blLabel=b=>b.label||(blIsPrim(b)?'':/#auto$/.test(b.id)?'자동':'나눔')
 function blView(key,A0){const b=blBill(key),ym=b.ym,client=b.client,Am=A0||blAuto(ym),auto=b.auto?(Am[client]||[]).filter(a=>blOwner(ym,client,a.ref)===key):[],warn=[],ex=[];let lines=[],ships=[];
  if(b.locked&&b.frozen){lines=b.frozen.lines||[];ships=b.frozen.ships||[];const ids=new Set(ships.map(s=>s.id)),extra=auto.flatMap(a=>a.ships).filter(s=>!ids.has(s.id));
   if(extra.length)warn.push({t:`청구완료 후 출고 ${extra.length}건 (${extra.reduce((x,s)=>x+s.qty,0).toLocaleString('ko-KR')}) 미포함`,c:'wn'})}
- else{auto.forEach(a=>{const s=b.lines.find(l=>l.src==='auto'&&l.ref===a.ref);if(s&&s.removed&&s.excl){ex.push({id:s.id,ref:a.ref,noShip:!!a.noShip,item:a.item||s.item,orderNo:a.orderNo||s.orderNo,qty:a.shipOnly?a.ships.reduce((x,y)=>x+y.qty,0):a.qty,why:s.excl,at:s.exclAt||''});return}
+ else{auto.forEach(a=>{if(a.mvTo){ships.push(...a.ships);ex.push({id:'mv:'+a.mvTo.id,ref:a.ref,item:a.item,orderNo:a.orderNo,qty:a.qty,why:'mv',to:a.mvTo.ym,at:a.mvTo.at||''});return}const s=b.lines.find(l=>l.src==='auto'&&l.ref===a.ref);if(s&&s.removed&&s.excl){ex.push({id:s.id,ref:a.ref,noShip:!!a.noShip,item:a.item||s.item,orderNo:a.orderNo||s.orderNo,qty:a.shipOnly?a.ships.reduce((x,y)=>x+y.qty,0):a.qty,why:s.excl,at:s.exclAt||''});return}
    if(a.shipOnly){ships.push(...a.ships);if(a.lkAll){const q=a.ships.reduce((x,y)=>x+y.qty,0);warn.push({t:`청구 줄 없는 출고: ${a.orderNo} ${q.toLocaleString('ko-KR')} — 청구완료 ${a.lkAll.map(blYmTxt).join(', ')}에 이미 포함`,c:'wn2'})}else if(a.sIn&&!a.noShip){const q=a.ships.reduce((x,y)=>x+y.qty,0);warn.push({t:`청구 줄 없는 출고: ${a.orderNo} ${q.toLocaleString('ko-KR')} — 매출은 ${a.sIn.length?a.sIn.map(blYmTxt).join(', '):'날짜 없음'} 청구${a.lkIn.length?` · 청구완료 ${a.lkIn.map(blYmTxt).join(', ')}에 포함`:''}`,c:'wn2'})}return}
    if(s&&s.removed){warn.push({t:`청구서 미포함 출고: ${a.item} ${a.qty.toLocaleString('ko-KR')}`,c:'wn'});return}
    let L;if(s&&s.edited){L={...s,badge:'m',auto:a};if(s.autoQty!==a.qty||s.autoPrice!==a.price)L.changed=true}else L={id:'a_'+a.ref,src:'auto',ref:a.ref,item:a.item,spec:a.spec,qty:a.qty,price:a.price,vat:'ex',total:0,memo:'',badge:a.sl?'s':'a',auto:a,priceSrc:a.priceSrc,sample:a.sample};
@@ -115,12 +129,12 @@ function blDupWarn(b,lines,warn){const c=b.client,nk=blNk(c),fq=n=>(+n||0).toLoc
  const man=lines.filter(l=>l.src==='manual'&&l.orderNo);if(!man.length)return;
  man.forEach(l=>{const os=orders.filter(o=>blNk(o.no)===blNk(l.orderNo)&&blNk(o.client)===nk);if(!os.length)return;const ms=new Set();
   os.forEach(o=>{finalShips(o).forEach(x=>blDate(x.date)&&ms.add(x.date.slice(0,7)));sales.filter(x=>blNk(x.orderNo)===blNk(o.no)).forEach(x=>{const m=blSlYm(x,o);if(m)ms.add(m)})});ms.delete(b.ym);
-  const hit=[...ms].sort().map(m=>{const A=(blAutoC(m)[os[0].client]||[]).filter(a=>!a.shipOnly&&blNk(a.orderNo)===blNk(l.orderNo)&&!blIsExcl(m,os[0].client,a.ref));return A.length?{m,q:A.reduce((x,a)=>x+a.qty,0)}:null}).filter(Boolean);
+  const hit=[...ms].sort().map(m=>{const A=(blAutoC(m)[os[0].client]||[]).filter(a=>!a.shipOnly&&!a.mvTo&&blNk(a.orderNo)===blNk(l.orderNo)&&!blIsExcl(m,os[0].client,a.ref));return A.length?{m,q:A.reduce((x,a)=>x+a.qty,0)}:null}).filter(Boolean);
   if(hit.length)warn.push({t:`중복 의심: ${l.orderNo} — ${hit.map(h=>`${blYmTxt(h.m)} 자동 줄 ${fq(h.q)}${+h.q===+l.qty?' (수량 같음)':''}`).join(', ')}이(가) 아직 청구 대상 (그 청구서에서 [중복 제외])`,c:'wn'})})}
 // 자동 줄 제외 표시 넣기: 그 달 · 거래처에서 그 ref를 받는 청구서(T)에. L = [{ref,item,orderNo,qty}]
 function blExclPut(T,L,why){const at=new Date().toISOString();L.forEach(l=>{T.lines=T.lines.filter(x=>!(x.src==='auto'&&x.ref===l.ref));T.lines.push(blNormLine({src:'auto',ref:l.ref,removed:true,excl:why||'del',exclAt:at,item:l.item,orderNo:l.orderNo||'',qty:l.qty}))});blRefreeze(T)}
 // 이 청구서가 받는 자동 항목 전부(줄 + 출고만 있는 항목) — 잠긴 청구서는 현재 값 기준
-function blAutoRefs(key){const b=blBill(key);if(!b.auto)return [];const A=(blAuto(b.ym)[b.client]||[]).filter(a=>blOwner(b.ym,b.client,a.ref)===key);
+function blAutoRefs(key){const b=blBill(key);if(!b.auto)return [];const A=(blAuto(b.ym)[b.client]||[]).filter(a=>!a.mvTo&&blOwner(b.ym,b.client,a.ref)===key);
  return A.filter(a=>{const s=b.lines.find(l=>l.src==='auto'&&l.ref===a.ref);return !(s&&s.removed&&s.excl)}).map(a=>({ref:a.ref,item:a.item||(a.ships&&a.ships[0]&&a.ships[0].item)||'',orderNo:a.orderNo||'',qty:a.shipOnly?a.ships.reduce((x,y)=>x+y.qty,0):a.qty,ships:a.ships.length,shipOnly:!!a.shipOnly}))}
 async function blDupExcl(key,ref){const v=blView(key),l=v.lines.find(x=>x.src==='auto'&&x.ref===ref);if(!l)return;if(!await blLockAsk(key,'자동 줄을 제외'))return;blUnlockNow(key);
  blExclPut(blGet(key),[{ref,item:l.item,orderNo:l.orderNo,qty:l.qty}],'dup');save();render();toast(`${l.orderNo} 자동 줄을 ${blYmTxt(v.ym)} 청구에서 제외했어요 — '제외됨'에서 되돌릴 수 있어요`)}
@@ -128,9 +142,10 @@ async function blDupExcl(key,ref){const v=blView(key),l=v.lines.find(x=>x.src===
 function blExclList(ym,key){return blMonthAll(ym).filter(v=>!key||v.key===key).flatMap(v=>v.excl.map(e=>({...e,key:v.key,client:v.client,label:v.label})))}
 function blExclUi(ym,key){const L=blExclList(ym,key);$('dt').textContent=`제외된 자동 줄 — ${blYmTxt(ym)}`;
  $('dbody').innerHTML=`<div style="min-width:560px">
- <table class="blt"><thead><tr><th>거래처</th><th>품명</th><th>오더</th><th class="r">수량</th><th>사유</th><th></th></tr></thead><tbody>${L.map(e=>`<tr><td>${esc(e.client)}${e.label?' · '+esc(e.label):''}</td><td>${esc(e.item)}</td><td>${esc(e.orderNo)}</td><td class="r">${e.noShip?'-':(+e.qty||0).toLocaleString('ko-KR')}</td><td>${e.why==='dup'?'중복 제외':'삭제(제외)'}</td><td><button class="blrb" onclick="blExclBack('${esc(ym)}','${esc(key||'')}',[['${esc(e.key)}','${esc(e.id)}']])">되돌리기</button></td></tr>`).join('')||'<tr><td colspan="6" class="muted">제외된 줄이 없습니다.</td></tr>'}</tbody></table></div>`;
+ <table class="blt"><thead><tr><th>거래처</th><th>품명</th><th>오더</th><th class="r">수량</th><th>사유</th><th></th></tr></thead><tbody>${L.map(e=>`<tr><td>${esc(e.client)}${e.label?' · '+esc(e.label):''}</td><td>${esc(e.item)}</td><td>${esc(e.orderNo)}</td><td class="r">${e.noShip?'-':(+e.qty||0).toLocaleString('ko-KR')}</td><td>${e.why==='mv'?esc(e.to.slice(0,4)===ym.slice(0,4)?+e.to.slice(5)+'월':blYmTxt(e.to))+'로 옮김':e.why==='dup'?'중복 제외':'삭제(제외)'}</td><td><button class="blrb" onclick="blExclBack('${esc(ym)}','${esc(key||'')}',[['${esc(e.key)}','${esc(e.id)}']])">되돌리기</button></td></tr>`).join('')||'<tr><td colspan="6" class="muted">제외된 줄이 없습니다.</td></tr>'}</tbody></table></div>`;
  $('dfoot').innerHTML=`${L.length>1?`<button onclick="blExclBack('${esc(ym)}','${esc(key||'')}',${esc(JSON.stringify(L.map(e=>[e.key,e.id])))})">모두 되돌리기</button>`:''}<button class="p" onclick="dlg.close()">닫기</button>`;if(!dlg.open)dlg.showModal()}
-function blExclBack(ym,key,P){let n=0;P.forEach(([k,id])=>{const b=bills[k];if(!b)return;const i=b.lines.findIndex(l=>l.id===id&&l.excl);if(i>=0){b.lines.splice(i,1);n++}});if(!n)return;save();render();
+async function blExclBack(ym,key,P){const XL=P.map(([,id])=>String(id).startsWith('mv:')?blXmAll().find(x=>x.id===String(id).slice(3)):null).filter(Boolean);if(XL.some(x=>bills[x.key].locked)&&!await blUnlockFor(XL.map(x=>x.key),'되돌리기'))return;
+ let n=0;P.forEach(([k,id])=>{if(String(id).startsWith('mv:')){if(blXBack(String(id).slice(3)))n++;return}const b=bills[k];if(!b)return;const i=b.lines.findIndex(l=>l.id===id&&l.excl);if(i>=0){b.lines.splice(i,1);n++}});if(!n)return;save();render();
  if(blExclList(ym,key||'').length)blExclUi(ym,key||'');else dlg.close();toast(`${n}줄을 되돌렸어요 — 다시 청구 대상이에요`)}
 function blMonth(ym){return blMonthAll(ym).filter(v=>!v.allExcl)}
 function blMonthAll(ym){const A0=blAuto(ym),ks=new Set([...Object.keys(A0).map(c=>blHome(ym,c)),...Object.values(bills).filter(b=>b.ym===ym).map(b=>b.id)]);
@@ -214,7 +229,7 @@ async function blInfoOk(key){const v=blView(key),ym=$('bli_ym').value,au=$('bli_
  dlg.close();const b=blGet(key);b.issue=is&&is!==blIssue({...v,b:{...b,issue:''}})?is:'';b.dest=de;b.memo=me;b.label=lb;
  let k=key;if(ym!==v.ym)k=blSetMonth(key,ym,conv,!au&&b.auto);else if(!au&&b.auto)blSetAuto(key,false,conv);if(au&&!bills[k].auto)blSetAuto(k,true);
  save();blSel=k;if(ym!==v.ym)blYm=ym;render();if(ym!==v.ym)toast(`${blYmTxt(ym)}로 옮겼어요`)}
-async function blDel(key,n){const b=bills[key];if(b&&b.auto&&!blIsPrim(b)&&blView(key).lines.some(l=>l.src==='auto')){dlg.close();return blMergeUi(key)}if(!await uiConfirm(n?`이 청구서를 줄 ${n}개와 함께 삭제할까요?`:'이 청구서를 삭제할까요?'))return;delete bills[key];blSel=null;save();dlg.close();render()}
+async function blDel(key,n){const b=bills[key];if(b&&b.auto&&!blIsPrim(b)&&blView(key).lines.some(l=>l.src==='auto')){dlg.close();return blMergeUi(key)}if(!await uiConfirm(n?`이 청구서를 줄 ${n}개와 함께 삭제할까요?`:'이 청구서를 삭제할까요?'))return;blRemoveCore(key);blSel=null;save();dlg.close();render()}
 // 줄 추가 / 수정
 function blLine(key,id,force,ref){const lk0=blBill(key).locked;if(lk0&&!force)return;const v=lk0?blViewLive(key):blView(key);const l=id?v.lines.find(x=>x.id===id)||(ref&&v.lines.find(x=>x.src==='auto'&&x.ref===ref)):null;if(id&&!l)return;if(l)id=l.id;
  const x=l?{...l}:blNormLine({src:'manual'});blDraft={key,id,src:x.src,ref:x.ref,auto:l&&l.auto,unlock:lk0};const man=x.src==='manual';
@@ -249,8 +264,30 @@ function blMoveCore(fromKey,toKey,sel){if(fromKey===toKey||!sel.length)return 0;
   else{const i=F.lines.findIndex(x=>x.id===l.id);if(i>=0){T.lines.push(F.lines.splice(i,1)[0]);n++}}});return n}
 function blNewSplit(ym,c,label,from){const P=blKey(ym,c),b=blNormBill({id:P+'#'+uid(),ym,client:c,label,created:new Date().toISOString()});if(from){b.dest=from.dest;b.issue=from.issue}bills[b.id]=b;return b}
 function blSplitCore(fromKey,sel,label){const F=blGet(fromKey),b=blNewSplit(F.ym,F.client,label,F);blMoveCore(fromKey,b.id,sel);return b}
+// 다른 달 청구서로 나누기: 같은 거래처 그 달의 기본 청구서(구분명을 적으면 그 이름의 청구서, 없으면 새로). 같은 달이면 예전 나누기
+function blSplitTo(fromKey,ym,label){const F=blGet(fromKey);if(ym===F.ym)return null;const c=F.client;
+ if(label){const x=Object.values(bills).find(b=>b.ym===ym&&b.client===c&&b.label===label);return x?x.id:''}return blHome(ym,c)}
+function blSplitXCore(fromKey,sel,ym,label){const F=blGet(fromKey);if(!/^\d{4}-\d{2}$/.test(ym||''))throw new Error('월(YYYY-MM)이 올바르지 않습니다');if(ym===F.ym)return blSplitCore(fromKey,sel,label);
+ const c=F.client,tk=blSplitTo(fromKey,ym,label),T=tk?blGet(tk):blNewSplit(ym,c,label,F);sel=sel.filter(l=>!l.gone);
+ if(!T.auto&&sel.some(l=>l.src==='auto'))throw new Error('자동 줄이 꺼진 청구서로는 자동 줄을 옮길 수 없습니다 (수동 줄만)');
+ if(!blIsPrim(F))F.own=blOwnNow(fromKey);if(!blIsPrim(T)&&tk)T.own=blOwnNow(T.id);const at=new Date().toISOString();let n=0;
+ sel.forEach(l=>{if(l.src!=='auto'||!l.ref){const i=F.lines.findIndex(x=>x.id===l.id);if(i>=0){T.lines.push(F.lines.splice(i,1)[0]);n++}return}
+  const rec=F.lines.filter(x=>x.src==='auto'&&x.ref===l.ref);F.lines=F.lines.filter(x=>!rec.includes(x));F.own=F.own.filter(r=>r!==l.ref);
+  Object.values(bills).forEach(b=>{if(b.ym===F.ym&&b.client===c&&!blIsPrim(b)&&b.own.includes(l.ref))b.own=b.own.filter(r=>r!==l.ref)});
+  const xo=blXOf(l.ref);let nr;
+  if(xo){const H=Object.values(bills).find(b=>b.ym===F.ym&&b.client===c&&(b.xm||[]).some(x=>x.ym===xo.ym&&x.ref===xo.ref));if(H)H.xm=H.xm.filter(x=>!(x.ym===xo.ym&&x.ref===xo.ref));
+   if(xo.ym===ym)nr=xo.ref;else{T.xm.push({id:uid(),ym:xo.ym,ref:xo.ref,at});nr=blXRef(xo.ref,xo.ym)}}
+  else{T.xm.push({id:uid(),ym:F.ym,ref:l.ref,at});nr=blXRef(l.ref,F.ym)}
+  T.lines=T.lines.filter(x=>!(x.src==='auto'&&x.ref===nr)).concat(rec.map(x=>({...x,ref:nr})));if(!blIsPrim(T)&&!T.own.includes(nr))T.own.push(nr);n++});
+ return {b:T,n}}
+// 다른 달로 옮긴 줄 되돌리기(옮기기 취소): 그 줄의 수정 기록은 원래 달 청구서로
+function blXBack(id){const x=blXmAll().find(x=>x.id===id);if(!x)return false;const T=bills[x.key],r=blXRef(x.ref,x.ym);T.xm=T.xm.filter(e=>e.id!==id);
+ const rec=[];Object.values(bills).forEach(b=>{if(b.ym!==x.tym||b.client!==x.client)return;b.own=b.own.filter(o=>o!==r);const m=b.lines.filter(l=>l.src==='auto'&&l.ref===r);if(m.length){rec.push(...m);b.lines=b.lines.filter(l=>!m.includes(l))}});
+ if(rec.length){const H=blGet(blOwner(x.ym,x.client,x.ref));H.lines=H.lines.filter(l=>!(l.src==='auto'&&l.ref===x.ref)).concat(rec.map(l=>({...l,ref:x.ref})))}return true}
+// 청구서를 없앨 때 다른 달에서 옮겨 온 줄 기록(xm)은 그 달 기본 청구서로 넘김
+function blXKeep(b){if(!b||!(b.xm||[]).length)return;const H=blGet(blHome(b.ym,b.client));if(H!==b)H.xm.push(...b.xm);b.xm=[]}
 function blMergeCore(key,intoKey){const b=bills[key];if(!b||blIsPrim(b))throw new Error('기본 청구서는 합칠 수 없습니다 (나눈 청구서를 기본 청구서로 합치세요)');const into=intoKey||blKey(b.ym,b.client);
- const v=blView(key);blMoveCore(key,into,v.lines);const T=blGet(into),rest=b.lines.filter(l=>l.src==='auto'&&!T.lines.some(x=>x.src==='auto'&&x.ref===l.ref));T.lines.push(...rest);if(!blIsPrim(T))rest.forEach(l=>{if(!T.own.includes(l.ref))T.own.push(l.ref)});T.ships=[...(T.ships||[]),...(b.ships||[])];delete bills[key];return into}
+ const v=blView(key);blMoveCore(key,into,v.lines);const T=blGet(into),rest=b.lines.filter(l=>l.src==='auto'&&!T.lines.some(x=>x.src==='auto'&&x.ref===l.ref));T.lines.push(...rest);if(!blIsPrim(T))rest.forEach(l=>{if(!T.own.includes(l.ref))T.own.push(l.ref)});T.ships=[...(T.ships||[]),...(b.ships||[])];T.xm.push(...(b.xm||[]));b.xm=[];delete bills[key];return into}
 // ---- 수동 줄 · 자동 줄 끄기 · 청구 월 옮기기 · 삭제 (공용 핵심, 저장은 부르는 쪽에서) ----
 // 잠긴(청구완료) 청구서: 고정본(frozen)의 자동 줄은 그대로 두고 수동 줄만 b.lines 기준으로 다시 맞춤 → 잠금은 유지
 const blFz=l=>({id:l.id,src:l.src,ref:l.ref||'',orderNo:l.orderNo||'',item:l.item,spec:l.spec,qty:l.qty,price:l.price,vat:l.vat,total:l.total,memo:l.memo,date:l.date||'',badge:l.badge||(l.src==='manual'?'u':'a'),c:blCalc(l)});
@@ -261,23 +298,23 @@ function blRefreeze(b){if(!b.locked||!b.frozen)return;const man=b.lines.filter(l
 const blAutoLines=key=>{const b=blBill(key);return b.locked&&b.frozen?(b.frozen.lines||[]).filter(l=>l.src!=='manual'):blView(key).lines.filter(l=>l.src==='auto')};
 // 자동 줄 정리: convert=true → 같은 값의 수동 줄로 바꿔 남김(그 출고 내역도 이 청구서 출고 줄로 함께), false → 뺌(그 줄은 자동 줄을 받는 청구서로 감)
 // 돌려줌: n=줄 수, ex=수동으로 바꾼 자동 줄(원래 받던 청구서에서 제외할 것), keep=이 청구서에 있던 자동 줄 기록(수정·뺌·제외) 중 넘겨 줄 것
-function blDropAuto(b,convert){const A=blAutoLines(b.id),ex=[];
- if(convert){A.forEach(l=>{b.lines.push(blNormLine({src:'manual',item:l.item,spec:l.spec,orderNo:l.orderNo||'',qty:l.qty,price:l.price,vat:l.vat,total:l.total,memo:l.memo}));if(l.ref)ex.push({ref:l.ref,item:l.item,orderNo:l.orderNo||'',qty:l.qty})});
+function blDropAuto(b,convert){const A=blAutoLines(b.id),ex=[],XM=b.xm||[],xk=[];b.xm=[];
+ if(convert){A.forEach(l=>{b.lines.push(blNormLine({src:'manual',item:l.item,spec:l.spec,orderNo:l.orderNo||'',qty:l.qty,price:l.price,vat:l.vat,total:l.total,memo:l.memo}));const xo=blXOf(l.ref);if(xo&&XM.some(x=>x.ym===xo.ym&&x.ref===xo.ref)){xk.push(xo.ym+'|'+xo.ref);ex.push({ref:xo.ref,ym:xo.ym,item:l.item,orderNo:l.orderNo||'',qty:l.qty})}else if(l.ref)ex.push({ref:l.ref,item:l.item,orderNo:l.orderNo||'',qty:l.qty})});
   const sh=A.flatMap(l=>l.auto&&l.auto.ships||[]);if(sh.length)b.ships=[...(b.ships||[]),...sh.map(x=>blNormShip({...x,id:''}))]}
- const X=new Set(ex.map(e=>e.ref)),keep=b.lines.filter(l=>l.src==='auto'&&!X.has(l.ref));
- b.lines=b.lines.filter(l=>l.src==='manual');b.own=[];if(b.locked&&b.frozen)b.frozen={...b.frozen,lines:(b.frozen.lines||[]).filter(l=>l.src==='manual'),ships:(b.frozen.ships||[]).filter(x=>String(x.id).startsWith('m_'))};return {n:A.length,ex,keep}}
+ const X=new Set(ex.map(e=>e.ym?blXRef(e.ref,e.ym):e.ref)),keep=b.lines.filter(l=>l.src==='auto'&&!X.has(l.ref)),xm=XM.filter(x=>!xk.includes(x.ym+'|'+x.ref));
+ b.lines=b.lines.filter(l=>l.src==='manual');b.own=[];if(b.locked&&b.frozen)b.frozen={...b.frozen,lines:(b.frozen.lines||[]).filter(l=>l.src==='manual'),ships:(b.frozen.ships||[]).filter(x=>String(x.id).startsWith('m_'))};return {n:A.length,ex,keep,xm}}
 // 뺀 뒤 그 달(ym)에서 자동 줄을 받는 청구서 정리: 수동으로 바꿔 가져간 줄은 거기서 제외(같은 수량이 두 번 청구되지 않게, '제외됨'에서 되돌릴 수 있음), 수정·뺌·제외 기록은 그 청구서로 넘김
-function blHandOff(ym,c,r){r.ex.forEach(e=>blExclPut(blGet(blOwner(ym,c,e.ref)),[e],'dup'));
+function blHandOff(ym,c,r){r.ex.forEach(e=>blExclPut(blGet(blOwner(e.ym||ym,c,e.ref)),[e],'dup'));if((r.xm||[]).length)blGet(blHome(ym,c)).xm.push(...r.xm);
  r.keep.forEach(l=>{const T=blGet(blOwner(ym,c,l.ref));if(!T.lines.some(x=>x.src==='auto'&&x.ref===l.ref))T.lines.push(l)})}
 function blSetAuto(key,on,convert){const b=blGet(key);if(b.auto===!!on)return 0;let n=0;
  if(!on){const r=blDropAuto(b,!!convert);b.auto=false;blHandOff(b.ym,b.client,r);n=r.n}
- else{b.auto=true;const H=b.id+'#auto',x=bills[H];if(blIsPrim(b)&&x&&!x.locked&&!x.lines.some(l=>l.src==='manual')){delete bills[H]}} // 기본 청구서가 다시 켜면 빈 '#auto' 청구서는 정리
+ else{b.auto=true;const H=b.id+'#auto',x=bills[H];if(blIsPrim(b)&&x&&!x.locked&&!x.lines.some(l=>l.src==='manual')){delete bills[H];b.xm.push(...(x.xm||[]))}} // 기본 청구서가 다시 켜면 빈 '#auto' 청구서는 정리
  blRefreeze(b);return n}
 // 청구 월 옮기기: convert=false → 자동 줄은 원래 달에 둠. convert=true → 수동 줄로 바꿔 함께 옮기고 원래 달에서는 그 줄을 제외(중복 청구 방지).
 // off=true → 자동 줄도 끔(원래 달 정리는 옮긴 뒤에). 새 달에 기본 청구서가 없고 자동 줄이 켜져 있으면 그 달 기본 청구서가 됨, 아니면 그 달의 나눈 청구서
 function blSetMonth(key,ym,convert,off){const b=blGet(key);if(!/^\d{4}-\d{2}$/.test(ym))throw new Error('월(YYYY-MM)이 올바르지 않습니다');if(b.ym===ym)return key;
  const y0=b.ym,r=blDropAuto(b,!!convert);if(off)b.auto=false;blRefreeze(b);const P=blKey(ym,b.client);delete bills[key];b.ym=ym;b.id=b.auto&&!bills[P]?P:P+'#'+uid();if(!b.created)b.created=new Date().toISOString();bills[b.id]=b;blHandOff(y0,b.client,r);return b.id}
-function blRemoveCore(key){if(!bills[key])return false;delete bills[key];return true}
+function blRemoveCore(key){const b=bills[key];if(!b)return false;delete bills[key];blXKeep(b);return true}
 // 화면: 줄 고르기 → 나누기 / 옮기기 / 합치기
 let blChk=new Set(),blSChk=new Set(),blChkKey='';
 function blChkSync(key){if(blChkKey!==key){blChk=new Set();blSChk=new Set();blChkKey=key}}
@@ -293,11 +330,22 @@ async function blUnlockFor(keys,what){const L=[...new Set(keys)].map(k=>bills[k]
 // 잠금 풀린 뒤 화면 줄 다시 찾기 (고정본 id ↔ 현재 id: 자동 줄은 ref, 수동 줄은 id)
 const blReSel=(key,S)=>blView(key).lines.filter(l=>S.some(x=>x.src==='auto'&&l.src==='auto'?x.ref===l.ref:x.id===l.id));
 function blSplitUi(key){const S=blSelLines(key),v=blView(key);if(!S.length)return;$('dt').textContent='청구서 나누기';
- $('dbody').innerHTML=`<div class="blform" style="min-width:520px"><div class="w muted" style="font-size:12.5px">고른 ${S.length}줄을 ${esc(v.client)} ${+v.ym.slice(5)}월의 새 청구서로 옮깁니다. 나눈 줄은 자동 계산을 다시 해도 원래 청구서로 돌아가지 않아요.</div>
+ // 고른 자동 줄이 한 오더이고, 그 수량이 다른 달 최종 납품과 같으면 그 달을 바로 고를 수 있게
+ const L=v.lines.filter(l=>blChk.has(l.id)),A=L.map(l=>l.auto).filter(Boolean),q=L.reduce((t,l)=>t+(+l.qty||0),0);let sg='';
+ if(A.length===L.length&&A.every(a=>a.oth&&a.oid===A[0].oid)){const m=Object.keys(A[0].oth).sort().find(m=>m!==v.ym&&Math.abs(A[0].oth[m]-q)<1e-6);if(m)sg=m}
+ $('dbody').innerHTML=`<div class="blform" style="min-width:520px"><div class="w muted" style="font-size:12.5px" id="bls_tx"></div>
  <div class="w"><table class="blt blsp"><thead><tr><th>품명</th><th>오더</th><th class="r">수량</th><th class="r">총액</th></tr></thead><tbody>${S.map(l=>`<tr><td>${esc(l.item)}</td><td>${esc(l.orderNo)}</td><td class="r">${(+l.qty||0).toLocaleString('ko-KR')}</td><td class="r">${blWon(l.tot)}</td></tr>`).join('')}</tbody></table></div>
- <label class="w">새 청구서 구분명 (선택)<input id="bls_lb" placeholder="예: 2차분, 샘플, 별도 청구"></label>${v.b.locked?'<div class="w wn">이 청구서는 청구완료로 잠겨 있어 나누면 잠금이 풀립니다.</div>':''}</div>`;
- $('dfoot').innerHTML=`<button class="p" onclick="blSplitOk('${esc(key)}')">나누기</button><button onclick="dlg.close()">취소</button>`;if(!dlg.open)dlg.showModal();setTimeout(()=>$('bls_lb')&&$('bls_lb').focus(),0)}
-async function blSplitOk(key){const S=blSelLines(key),lb=($('bls_lb')||{}).value||'';dlg.close();if(!await blUnlockFor([key],'나누기'))return;const b=blSplitCore(key,blReSel(key,S),lb.trim());blChk=new Set();save();blSel=b.id;render();toast('새 청구서로 나눴어요'+(lb.trim()?` (${lb.trim()})`:''))}
+ <label>청구 월<input id="bls_ym" type="month" value="${esc(v.ym)}" oninput="blSplitTx('${esc(key)}')"></label>${sg?`<label>&nbsp;<button type="button" id="bls_sg" style="width:auto;justify-self:start" onclick="$('bls_ym').value='${sg}';blSplitTx('${esc(key)}')">${+sg.slice(5)}월 출고 ${q.toLocaleString('ko-KR')}</button></label>`:''}
+ <label class="w"><span id="bls_lt">새 청구서 구분명 (선택)</span><input id="bls_lb" placeholder="예: 2차분, 샘플, 별도 청구"></label>${v.b.locked?'<div class="w wn">이 청구서는 청구완료로 잠겨 있어 나누면 잠금이 풀립니다.</div>':''}</div>`;
+ $('dfoot').innerHTML=`<button class="p" onclick="blSplitOk('${esc(key)}')">나누기</button><button onclick="dlg.close()">취소</button>`;blSplitTx(key);if(!dlg.open)dlg.showModal();setTimeout(()=>$('bls_lb')&&$('bls_lb').focus(),0)}
+function blSplitTx(key){const v=blView(key),n=blSelLines(key).length,ym=($('bls_ym')||{}).value||v.ym,x=ym!==v.ym;
+ $('bls_tx').textContent=x?`고른 ${n}줄을 ${v.client} ${blYmTxt(ym)} 청구서로 옮깁니다.`:`고른 ${n}줄을 ${v.client} ${+v.ym.slice(5)}월의 새 청구서로 옮깁니다. 나눈 줄은 자동 계산을 다시 해도 원래 청구서로 돌아가지 않아요.`;
+ $('bls_lt').textContent=x?'청구서 구분명 (선택)':'새 청구서 구분명 (선택)';if($('bls_sg'))$('bls_sg').classList.toggle('on',x)}
+async function blSplitOk(key){const S=blSelLines(key),lb=(($('bls_lb')||{}).value||'').trim(),v=blView(key),ym=($('bls_ym')||{}).value||v.ym;if(!/^\d{4}-\d{2}$/.test(ym))return uiAlert('청구 월을 고르세요.');
+ if(ym===v.ym){dlg.close();if(!await blUnlockFor([key],'나누기'))return;const b=blSplitCore(key,blReSel(key,S),lb);blChk=new Set();save();blSel=b.id;render();toast('새 청구서로 나눴어요'+(lb?` (${lb})`:''));return}
+ const tk=blSplitTo(key,ym,lb),T=tk&&bills[tk];if(T&&!T.auto&&S.some(l=>l.src==='auto'))return uiAlert(`${blYmTxt(ym)} '${T.label||'기본'}' 청구서는 자동 줄이 꺼져 있어 옮길 수 없어요.`);
+ dlg.close();if(!await blUnlockFor([key,tk],'나누기'))return;let r;try{r=blSplitXCore(key,blReSel(key,S),ym,lb)}catch(e){return uiAlert(e.message||String(e))}
+ blChk=new Set();save();blYm=ym;blSel=r.b.id;render();toast(`${blYmTxt(ym)} 청구서로 옮겼어요`)}
 function blMoveUi(key){const S=blSelLines(key),v=blView(key),G=blGroup(v.ym,v.client).filter(b=>b.id!==key);if(!S.length||!G.length)return;$('dt').textContent='다른 청구서로 옮기기';
  $('dbody').innerHTML=`<div class="blform" style="min-width:420px"><div class="w muted" style="font-size:12.5px">고른 ${S.length}줄을 옮길 청구서를 고르세요.</div><label class="w">옮길 곳<select id="blm_to">${G.map(b=>`<option value="${esc(b.id)}">${esc(b.label||(blIsPrim(b)?'기본 청구서':'나눔'))}${blIsPrim(b)?' (기본)':''}${b.locked?' · 청구완료':''}</option>`).join('')}</select></label></div>`;
  $('dfoot').innerHTML=`<button class="p" onclick="blMoveOk('${esc(key)}')">옮기기</button><button onclick="dlg.close()">취소</button>`;if(!dlg.open)dlg.showModal()}

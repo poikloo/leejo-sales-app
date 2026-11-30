@@ -5,7 +5,7 @@
 // 청구완료(잠금) 청구서는 나누기·옮기기·합치기를 하지 않음(오류). 앱에서 잠금을 풀고 다시 요청하세요.
 Object.assign(RQ_T,{'bill.addLine':'청구서 줄 추가','bill.updateLine':'청구서 줄 수정','bill.removeLine':'청구서 줄 삭제','bill.remove':'청구서 삭제','bill.excludeLines':'청구서 자동 줄 제외','bill.split':'청구서 나누기','bill.create':'청구서 추가','bill.moveLines':'청구서 줄 옮기기','bill.merge':'청구서 합치기','bill.update':'청구서 정보 수정'});
 const BR_SRC=['billId','month','client','billLabel'],BR_TO=['toBillId','toLabel','toPrimary'];
-Object.assign(RQ_KEYS,{'bill.split':[...BR_SRC,'lines','label'],'bill.create':['month','client','label','issueDate','dest','memo','autoLines'],'bill.moveLines':[...BR_SRC,...BR_TO,'lines'],'bill.merge':[...BR_SRC,...BR_TO],'bill.update':[...BR_SRC,'set','convertAuto','allowLocked'],'bill.addLine':[...BR_SRC,'orderNo','item','spec','color','qty','unitPrice','memo','date','allowLocked'],'bill.updateLine':[...BR_SRC,'line','lineId','set','allowLocked'],'bill.removeLine':[...BR_SRC,'lines','allowLocked'],'bill.remove':[...BR_SRC,'force','excludeAuto','allowLocked'],'bill.excludeLines':[...BR_SRC,'lines','restore','allowLocked']});
+Object.assign(RQ_KEYS,{'bill.split':[...BR_SRC,'lines','label','toMonth'],'bill.create':['month','client','label','issueDate','dest','memo','autoLines'],'bill.moveLines':[...BR_SRC,...BR_TO,'lines'],'bill.merge':[...BR_SRC,...BR_TO],'bill.update':[...BR_SRC,'set','convertAuto','allowLocked'],'bill.addLine':[...BR_SRC,'orderNo','item','spec','color','qty','unitPrice','memo','date','allowLocked'],'bill.updateLine':[...BR_SRC,'line','lineId','set','allowLocked'],'bill.removeLine':[...BR_SRC,'lines','allowLocked'],'bill.remove':[...BR_SRC,'force','excludeAuto','allowLocked'],'bill.excludeLines':[...BR_SRC,'lines','restore','allowLocked']});
 const brName=b=>`${b.ym} ${b.client}${b.label?' · '+b.label:blIsPrim(b)?' (기본)':' · 나눔'}`;
 function brFind(a,it,w){w=w||'';const id=rqS(a.billId);
  if(id){if(bills[id])return bills[id];if(/^\d{4}-\d{2}\|./.test(id)&&blMonth(id.slice(0,7)).some(v=>v.key===id))return blGet(id);it.errors.push(`${w}billId '${id}' 청구서를 찾을 수 없습니다`);return null}
@@ -44,8 +44,12 @@ function brManual(key,Q,it,w){if(!Array.isArray(Q)||!Q.length){it.errors.push(`$
   if(!m.length){it.errors.push(v.lines.some(f)?`${w}[${i}] (${[o,t,id].filter(Boolean).join(' · ')})는 자동 줄입니다 — 자동 줄은 고치거나 지울 수 없어요 (bill.update set{autoLines:false} + convertAuto:true 로 수동 줄로 바꾼 뒤)`:`${w}[${i}] (${[o,t,id].filter(Boolean).join(' · ')})에 맞는 수동 줄이 '${brName(v.b)}' 청구서에 없습니다`);ok=false;return}m.forEach(l=>out.add(l))});
  return ok?[...out]:null}
 Object.assign(RQ_H,{
- 'bill.split'(a,it){const F=brFind(a,it);it.summary=`${F?brName(F):'청구서'}에서 줄을 골라 새 청구서${rqS(a.label)?` '${rqS(a.label)}'`:''}로 나눕니다`;if(!F||brLock(F,it,'나눌'))return;
+ 'bill.split'(a,it){const F=brFind(a,it),tm=rqS(a.toMonth);if(tm&&!/^\d{4}-\d{2}$/.test(tm)){it.errors.push('toMonth는 YYYY-MM이어야 합니다');return}const xm=!!(F&&tm&&tm!==F.ym);
+  it.summary=`${F?brName(F):'청구서'}에서 줄을 골라 ${xm?`${blYmTxt(tm)} 청구서${rqS(a.label)?` '${rqS(a.label)}'`:''}로 옮깁니다`:`새 청구서${rqS(a.label)?` '${rqS(a.label)}'`:''}로 나눕니다`}`;if(!F||brLock(F,it,'나눌'))return;
   const S=brSel(F.id,a.lines,it);if(!S||it.errors.length)return;const v=blView(F.id);if(S.length===v.lines.length)it.warns.push('모든 줄을 옮겨 원래 청구서는 비게 됩니다');
+  if(xm){const tk=blSplitTo(F.id,tm,rqS(a.label)),T0=tk&&bills[tk];if(brLock(T0,it,'옮겨 받을'))return;if(T0&&!T0.auto&&S.some(l=>l.src==='auto')){it.errors.push(`'${brName(T0)}' 청구서는 자동 줄이 꺼져 있어 자동 줄을 옮길 수 없습니다`);return}
+   const t0=tk?blView(tk).T.tot:0,r=blSplitXCore(F.id,S,tm,rqS(a.label)),nv=blView(r.b.id),ov=blView(F.id);
+   it.diff=[['옮겨 받은 청구서','',brName(r.b)+` (id ${r.b.id})`],['옮긴 줄','',S.length+'줄'],['원래 청구서 총액',blWon(v.T.tot),blWon(ov.T.tot)],[`${blYmTxt(tm)} 청구서 총액`,tk?blWon(t0):'',blWon(nv.T.tot)]];it.table=brTbl(S);return}
   if(rqS(a.label)&&blGroup(F.ym,F.client).some(b=>b.label===rqS(a.label)))it.warns.push(`같은 구분명 '${rqS(a.label)}' 청구서가 이미 있습니다`);
   const b=blSplitCore(F.id,S,rqS(a.label));const nv=blView(b.id),ov=blView(F.id);
   it.diff=[['새 청구서','',brName(b)+` (id ${b.id})`],['옮긴 줄','',S.length+'줄'],['원래 청구서 총액',blWon(v.T.tot),blWon(ov.T.tot)],['새 청구서 총액','',blWon(nv.T.tot)]];it.table=brTbl(S)},
