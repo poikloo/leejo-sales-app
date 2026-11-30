@@ -46,6 +46,10 @@ function blSplitBy(o,S){if(S.length!==1)return null;const x=S[0],F=finalShips(o)
  const lockM=m=>LK.has(m)||(b=>b&&b.locked)(bills[blOwner(m,o.client,o.id)]);
  let rem=tot-lq;const P={};ms.forEach(m=>{if(lockM(m))return;const q=Math.max(0,Math.min(D[m],rem));P[m]=q;rem-=q});
  const sm=blSlYm(x,o);if(rem>1e-6&&sm&&!lockM(sm))P[sm]=(P[sm]||0)+rem;return {P,D,lk:[...LK].sort()}}
+// 출고 j가 붙을 매출 행 줄 번호(TX[j] = 출고 비고, 최종 납품 줄 비고가 비었으면 원래 공정 출고 비고): 비고에 그 줄 색상이 들어 있으면(가장 긴 색상, 같은 색상 줄이 여럿이면 못 가름) 그 줄, 못 가르면 -1
+const blCn=s=>String(s||'').replace(/\s+/g,'').toLowerCase();
+function blShipOwn(TX,M){if(M.length<2)return TX.map(()=>-1);const C=M.map(x=>blCn(x.color));
+ return TX.map(t=>{const m=blCn(t);if(!m)return -1;let bl=0,B=[];C.forEach((c,i)=>{if(!c||!(m.includes(c)||(m.length>=2&&c.includes(m))))return;if(c.length>bl){bl=c.length;B=[i]}else if(c.length===bl)B.push(i)});return B.length===1?B[0]:-1})}
 function blAuto0(ym){const R={},add=(c,e)=>(R[c]=R[c]||[]).push(e),ON=new Set();
  // 매출 행을 오더번호로 한 번만 묶어 둠 (오더마다 매출 전체를 훑으면 오더×매출×달 수만큼 느려짐)
  const SI=new Map();sales.forEach(x=>{const k=blNk(x.orderNo);if(!k)return;const l=SI.get(k);if(l)l.push(x);else SI.set(k,[x])});
@@ -58,7 +62,9 @@ function blAuto0(ym){const R={},add=(c,e)=>(R[c]=R[c]||[]).push(e),ON=new Set();
   if(S.length){const M=S.filter(x=>blSlYm(x,o)===ym);
    // 알림용: 이 달 최종 납품 수량(mq)과 다른 달 납품(oth) — 매출 행 수량이 이 달 출고보다 클 때 어디 납품분인지 보여 줌
    let oth=null;if(M.length){oth={};finalShips(o).forEach(s=>{const m=blDate(s.date).slice(0,7);if(m&&m!==ym&&+s.qty)oth[m]=(oth[m]||0)+(+s.qty)})}const mq=SH.reduce((a,s)=>a+s.qty,0);
-   M.forEach((x,i)=>add(o.client,{ref:S.length===1?o.id:o.id+'|'+x.id,orderNo:o.no,item:x.item||o.item||o.no,spec:x.color||blSpec(o),unit:o.unit||'YD',qty:+x.qty||0,price:x.sample?0:+x.unitPrice||0,sample:!!x.sample,priceSrc:x.sample?'샘플':'매출 관리',sl:1,ships:i?[]:SH,oid:o.id,mq,oth}));
+   // 출고는 색상(매출 행 색상 ↔ 출고 비고)이 맞는 줄에 붙임. 색상으로 못 가르는 출고는 첫 줄에 두고 shx로 표시 → 그 줄을 빼도 같은 오더 다른 줄이 남아 있으면 출고는 남김(blView)
+   const LP=o.procs[o.procs.length-1],own=blShipOwn(SH.map(s=>s.memo||(()=>{const d=(o.dlv||[]).find(r=>r.id===s.id),x=d&&d.src&&LP&&LP.ships.find(y=>y.id===d.src);return x?x.memo:''})()),M);
+   M.forEach((x,i)=>add(o.client,{ref:S.length===1?o.id:o.id+'|'+x.id,orderNo:o.no,item:x.item||o.item||o.no,spec:x.color||blSpec(o),unit:o.unit||'YD',qty:+x.qty||0,price:x.sample?0:+x.unitPrice||0,sample:!!x.sample,priceSrc:x.sample?'샘플':'매출 관리',sl:1,ships:SH.filter((s,j)=>own[j]===i||(!i&&own[j]<0)),...(!i&&M.length>1?{shx:SH.filter((s,j)=>own[j]<0)}:{}),oid:o.id,mq,oth}));
    // 이 달 출고는 있는데 이 달 매출 행이 없음 → 출고 내역에만. 어디서 청구되는지 알림용 정보(sIn: 매출 행 달, lkIn: 이 오더가 들어 있는 청구완료 청구서 달)
    if(!M.length&&SH.length){const nc=blNk(o.client),sIn=[...new Set(S.map(x=>blSlYm(x,o)).filter(Boolean))].filter(m=>m!==ym).sort(),lkIn=Object.values(bills).filter(b=>b.locked&&b.frozen&&blNk(b.client)===nc&&(b.frozen.lines||[]).some(l=>blBase(l.ref)===o.id)).map(b=>b.ym).filter((m,i,a)=>a.indexOf(m)===i).sort();
     add(o.client,{ref:o.id,shipOnly:1,orderNo:o.no,item:o.item||o.no,ships:SH,sIn,lkIn})}return}
@@ -78,7 +84,7 @@ function blAuto(ym){const R=blAuto0(ym),X=blXmAll().filter(x=>x.ym!==x.tym&&(x.y
  const IN=X.filter(x=>x.tym===ym),S0={};
  IN.forEach(x=>{const S=(S0[x.ym]=S0[x.ym]||blAuto0(x.ym))[x.client]||[],a=blXFind(S,x.ref);if(!a)return;const o=orders.find(o=>o.id===blBase(a.ref));let mq=0;const oth={};
   if(o)finalShips(o).forEach(s=>{const m=blDate(s.date).slice(0,7),q=+s.qty||0;if(!m||!q)return;if(m===ym)mq+=q;else oth[m]=(oth[m]||0)+q});
-  (R[x.client]=R[x.client]||[]).push({...a,ref:blXRef(x.ref,x.ym),xFrom:x.ym,xRef:x.ref,ships:[],split:0,oid:o?o.id:a.oid,mq,oth})});
+  (R[x.client]=R[x.client]||[]).push({...a,ref:blXRef(x.ref,x.ym),xFrom:x.ym,xRef:x.ref,ships:[],shx:null,split:0,oid:o?o.id:a.oid,mq,oth})});
  // 이 달 출고만 있던 오더(청구 줄 없는 출고 경고)는 옮겨 온 줄이 그 수량을 채우면 경고 안 냄
  Object.values(R).forEach(L=>L.forEach(a=>{if(!a.shipOnly||!a.sIn)return;const q=L.filter(x=>x.xFrom&&blBase(x.ref)===a.ref).reduce((t,x)=>t+(+x.qty||0),0);if(q&&q+1e-6>=a.ships.reduce((t,s)=>t+s.qty,0))a.sIn=null}));return R}
 // 포함 금액: 총액이 기준. 공급가액=총액/1.1(원 반올림), 부가세=총액-공급가액(합이 항상 총액)
@@ -99,9 +105,11 @@ const blLabel=b=>b.label||(blIsPrim(b)?'':/#auto$/.test(b.id)?'자동':'나눔')
 function blView(key,A0){const b=blBill(key),ym=b.ym,client=b.client,Am=A0||blAuto(ym),auto=b.auto?(Am[client]||[]).filter(a=>blOwner(ym,client,a.ref)===key):[],warn=[],ex=[];let lines=[],ships=[];
  if(b.locked&&b.frozen){lines=b.frozen.lines||[];ships=b.frozen.ships||[];const ids=new Set(ships.map(s=>s.id)),extra=auto.flatMap(a=>a.ships).filter(s=>!ids.has(s.id));
   if(extra.length)warn.push({t:`청구완료 후 출고 ${extra.length}건 (${extra.reduce((x,s)=>x+s.qty,0).toLocaleString('ko-KR')}) 미포함`,c:'wn'})}
- else{auto.forEach(a=>{if(a.mvTo){ships.push(...a.ships);ex.push({id:'mv:'+a.mvTo.id,ref:a.ref,item:a.item,orderNo:a.orderNo,qty:a.qty,why:'mv',to:a.mvTo.ym,at:a.mvTo.at||''});return}const s=b.lines.find(l=>l.src==='auto'&&l.ref===a.ref);if(s&&s.removed&&s.excl){ex.push({id:s.id,ref:a.ref,noShip:!!a.noShip,item:a.item||s.item,orderNo:a.orderNo||s.orderNo,qty:a.shipOnly?a.ships.reduce((x,y)=>x+y.qty,0):a.qty,why:s.excl,at:s.exclAt||''});return}
+ else{// 뺀 줄의 색상 못 가른 출고(shx): 같은 오더의 다른 줄이 아직 이 청구서에 남아 있으면 출고 내역에 그대로 둠
+  const rmd=a=>{const t=b.lines.find(l=>l.src==='auto'&&l.ref===a.ref);return !!(t&&t.removed)},keepShx=a=>{if(a.shx&&a.shx.length&&auto.some(x=>x!==a&&!x.shipOnly&&x.oid===a.oid&&!rmd(x)))ships.push(...a.shx)};
+  auto.forEach(a=>{if(a.mvTo){ships.push(...a.ships);ex.push({id:'mv:'+a.mvTo.id,ref:a.ref,item:a.item,orderNo:a.orderNo,qty:a.qty,why:'mv',to:a.mvTo.ym,at:a.mvTo.at||''});return}const s=b.lines.find(l=>l.src==='auto'&&l.ref===a.ref);if(s&&s.removed&&s.excl){ex.push({id:s.id,ref:a.ref,noShip:!!a.noShip,item:a.item||s.item,orderNo:a.orderNo||s.orderNo,qty:a.shipOnly?a.ships.reduce((x,y)=>x+y.qty,0):a.qty,why:s.excl,at:s.exclAt||''});keepShx(a);return}
    if(a.shipOnly){ships.push(...a.ships);if(a.lkAll){const q=a.ships.reduce((x,y)=>x+y.qty,0);warn.push({t:`청구 줄 없는 출고: ${a.orderNo} ${q.toLocaleString('ko-KR')} — 청구완료 ${a.lkAll.map(blYmTxt).join(', ')}에 이미 포함`,c:'wn2'})}else if(a.sIn&&!a.noShip){const q=a.ships.reduce((x,y)=>x+y.qty,0);warn.push({t:`청구 줄 없는 출고: ${a.orderNo} ${q.toLocaleString('ko-KR')} — 매출은 ${a.sIn.length?a.sIn.map(blYmTxt).join(', '):'날짜 없음'} 청구${a.lkIn.length?` · 청구완료 ${a.lkIn.map(blYmTxt).join(', ')}에 포함`:''}`,c:'wn2'})}return}
-   if(s&&s.removed){warn.push({t:`청구서 미포함 출고: ${a.item} ${a.qty.toLocaleString('ko-KR')}`,c:'wn'});return}
+   if(s&&s.removed){warn.push({t:`청구서 미포함 출고: ${a.item} ${a.qty.toLocaleString('ko-KR')}`,c:'wn'});keepShx(a);return}
    let L;if(s&&s.edited){L={...s,badge:'m',auto:a};if(s.autoQty!==a.qty||s.autoPrice!==a.price)L.changed=true}else L={id:'a_'+a.ref,src:'auto',ref:a.ref,item:a.item,spec:a.spec,qty:a.qty,price:a.price,vat:'ex',total:0,memo:'',badge:a.sl?'s':'a',auto:a,priceSrc:a.priceSrc,sample:a.sample};
    L.orderNo=a.orderNo;lines.push(L);ships.push(...a.ships)});
   b.lines.filter(l=>b.auto&&l.src==='auto'&&!l.removed&&!auto.some(a=>!a.shipOnly&&a.ref===l.ref)).forEach(l=>{lines.push({...l,badge:'m',gone:true});
