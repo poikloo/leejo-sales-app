@@ -67,7 +67,8 @@ function blAuto(ym){const R={},add=(c,e)=>(R[c]=R[c]||[]).push(e),ON=new Set();
   const p=blPrice(o);add(o.client,{ref:o.id,orderNo:o.no,item:o.item||o.no,spec:blSpec(o),unit:o.unit||'YD',qty:SH.reduce((a,s)=>a+s.qty,0),price:p.price,priceSrc:p.src,ships:SH})});
  sales.forEach(x=>{if(!x.client||(x.orderNo&&ON.has(blNk(x.orderNo)))||blSlYm(x)!==ym)return;
   add(x.client,{ref:'s:'+x.id,orderNo:x.orderNo,item:x.item||x.fabric||'-',spec:x.color,unit:'YD',qty:+x.qty||0,price:x.sample?0:+x.unitPrice||0,sample:!!x.sample,priceSrc:x.sample?'샘플':'매출 관리',sl:1,ships:[]})});return R}
-function blCalc(l){if(l.vat==='inc')return {sup:0,vat:0,tot:won1(l.total)};const s=won1((+l.qty||0)*(+l.price||0)),v=vat10(s);return {sup:s,vat:v,tot:s+v}}
+// 포함 금액: 총액이 기준. 공급가액=총액/1.1(원 반올림), 부가세=총액-공급가액(합이 항상 총액)
+function blCalc(l){if(l.vat==='inc'){const tot=won1(l.total),s=won1(tot/1.1);return {sup:s,vat:tot-s,tot}}const s=won1((+l.qty||0)*(+l.price||0)),v=vat10(s);return {sup:s,vat:v,tot:s+v}}
 // ---- 여러 장 청구서 ----
 const blIsPrim=b=>b.id===blKey(b.ym,b.client);
 const blBase=r=>String(r||'').split('|')[0];
