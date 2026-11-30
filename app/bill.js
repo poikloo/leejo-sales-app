@@ -35,19 +35,26 @@ function blSpec(o){return [...new Set((o.lines||[]).map(l=>l.color).filter(Boole
 // 그 달 자동 줄 (거래처별)
 // 매출 관리 행이 있는 오더: 그 행의 수량·단가 그대로 (매출일 달, 없으면 최근 출고 달 — 한 달에만). 없으면 출고 합계 × 단가
 function blSlYm(x,o){if(blDate(x.date))return x.date.slice(0,7);const d=o?finalShips(o).map(s=>blDate(s.date)).filter(Boolean).sort().pop():'';return d?d.slice(0,7):''}
-// 납품 달별 청구: 매출 관리 행이 하나뿐이고 그 수량 = 최종 납품 합계인 오더는 납품한 달마다 따로 청구 (그 달 납품 수량 × 매출 단가).
-// 이미 청구완료(잠금)된 청구서에 이 오더가 들어 있거나, 납품 달의 청구서가 잠겨 있으면 예전처럼 매출 행 달에 한 줄로 (청구완료 내용은 그대로)
-function blSplitBy(o,S){if(S.length!==1)return false;const x=S[0],F=finalShips(o).filter(s=>blDate(s.date)&&+s.qty),tot=F.reduce((a,s)=>a+(+s.qty||0),0),ms=new Set(F.map(s=>s.date.slice(0,7)));
- if(ms.size<2||Math.abs((+x.qty||0)-tot)>1e-6)return false;const ids=new Set(o.procs.flatMap(p=>p.ships.map(s=>s.id)).concat((o.dlv||[]).map(s=>s.id))),c=o.client;
- if(Object.values(bills).some(b=>b.locked&&b.frozen&&blNk(b.client)===blNk(c)&&((b.frozen.lines||[]).some(l=>blBase(l.ref)===o.id)||(b.frozen.ships||[]).some(s=>ids.has(s.id)))))return false;
- return ![...ms].some(m=>{const b=bills[blOwner(m,c,o.id)];return b&&b.locked})}
+// 납품 달별 청구: 매출 관리 행이 하나뿐이고 그 수량 = 최종 납품 합계인 오더는 납품한 달마다 따로 청구 (그 달 납품 수량 × 매출 단가). 아니면 null(매출 행 달에 한 줄)
+// 청구완료(잠금)된 청구서는 저장된 줄 그대로 두고, 잠기지 않은 달은 '전체 − 청구완료 청구서에 이미 든 수량'에서 자기 달 납품만큼 (이른 달부터).
+// 남는 수량(예전 방식으로 매출 행 달에 청구되던 몫이 잠긴 달에 없을 때)은 매출 행 달(잠기지 않았으면)에 더함 → 누락·중복 없음
+function blSplitBy(o,S){if(S.length!==1)return null;const x=S[0],F=finalShips(o).filter(s=>blDate(s.date)&&+s.qty),tot=F.reduce((a,s)=>a+(+s.qty||0),0),D={};F.forEach(s=>{const m=s.date.slice(0,7);D[m]=(D[m]||0)+(+s.qty||0)});
+ const ms=Object.keys(D).sort();if(ms.length<2||Math.abs((+x.qty||0)-tot)>1e-6)return null;
+ const ids=new Set(o.procs.flatMap(p=>p.ships.map(s=>s.id)).concat((o.dlv||[]).map(s=>s.id))),c=blNk(o.client),LK=new Set();let lq=0;
+ Object.values(bills).forEach(b=>{if(!(b.locked&&b.frozen&&blNk(b.client)===c))return;const L=(b.frozen.lines||[]).filter(l=>blBase(l.ref)===o.id);
+  if(L.length||(b.frozen.ships||[]).some(s=>ids.has(s.id))){LK.add(b.ym);L.forEach(l=>lq+=+l.qty||0)}});
+ const lockM=m=>LK.has(m)||(b=>b&&b.locked)(bills[blOwner(m,o.client,o.id)]);
+ let rem=tot-lq;const P={};ms.forEach(m=>{if(lockM(m))return;const q=Math.max(0,Math.min(D[m],rem));P[m]=q;rem-=q});
+ const sm=blSlYm(x,o);if(rem>1e-6&&sm&&!lockM(sm))P[sm]=(P[sm]||0)+rem;return {P,D,lk:[...LK].sort()}}
 function blAuto(ym){const R={},add=(c,e)=>(R[c]=R[c]||[]).push(e),ON=new Set();
  // 매출 행을 오더번호로 한 번만 묶어 둠 (오더마다 매출 전체를 훑으면 오더×매출×달 수만큼 느려짐)
  const SI=new Map();sales.forEach(x=>{const k=blNk(x.orderNo);if(!k)return;const l=SI.get(k);if(l)l.push(x);else SI.set(k,[x])});
  orders.forEach(o=>{if(!o.client)return;const sh=finalShips(o).filter(s=>blDate(s.date).slice(0,7)===ym&&+s.qty),k=blNk(o.no);if(k)ON.add(k);
   const SH=sh.map(s=>({id:s.id,date:s.date,qty:+s.qty||0,item:o.item||o.no,orderNo:o.no,memo:s.memo||'',from:s.from||'',dest:s.dest||'',oid:o.id})).sort((a,b)=>a.date.localeCompare(b.date));
   const S=k?SI.get(k)||[]:[];
-  if(S.length&&blSplitBy(o,S)){if(sh.length){const x=S[0];add(o.client,{ref:o.id,orderNo:o.no,item:x.item||o.item||o.no,spec:x.color||blSpec(o),unit:o.unit||'YD',qty:SH.reduce((a,s)=>a+s.qty,0),price:x.sample?0:+x.unitPrice||0,sample:!!x.sample,priceSrc:x.sample?'샘플':'매출 관리',sl:1,split:1,ships:SH})}return}
+  const SP=S.length?blSplitBy(o,S):null;
+  if(SP){const x=S[0],q=SP.P[ym]||0;if(q>1e-6)add(o.client,{ref:o.id,orderNo:o.no,item:x.item||o.item||o.no,spec:x.color||blSpec(o),unit:o.unit||'YD',qty:q,price:x.sample?0:+x.unitPrice||0,sample:!!x.sample,priceSrc:x.sample?'샘플':'매출 관리',sl:1,split:1,ships:SH,...(q>(SP.D[ym]||0)+1e-6?{oid:o.id,mq:SP.D[ym]||0,oth:Object.fromEntries(Object.entries(SP.D).filter(([m])=>m!==ym))}:{})});
+   else if(SH.length)add(o.client,{ref:o.id,shipOnly:1,orderNo:o.no,item:o.item||o.no,ships:SH,lkAll:SP.lk});return}
   if(S.length){const M=S.filter(x=>blSlYm(x,o)===ym);
    // 알림용: 이 달 최종 납품 수량(mq)과 다른 달 납품(oth) — 매출 행 수량이 이 달 출고보다 클 때 어디 납품분인지 보여 줌
    let oth=null;if(M.length){oth={};finalShips(o).forEach(s=>{const m=blDate(s.date).slice(0,7);if(m&&m!==ym&&+s.qty)oth[m]=(oth[m]||0)+(+s.qty)})}const mq=SH.reduce((a,s)=>a+s.qty,0);
@@ -78,7 +85,7 @@ function blView(key,A0){const b=blBill(key),ym=b.ym,client=b.client,Am=A0||blAut
  if(b.locked&&b.frozen){lines=b.frozen.lines||[];ships=b.frozen.ships||[];const ids=new Set(ships.map(s=>s.id)),extra=auto.flatMap(a=>a.ships).filter(s=>!ids.has(s.id));
   if(extra.length)warn.push({t:`청구완료 후 출고 ${extra.length}건 (${extra.reduce((x,s)=>x+s.qty,0).toLocaleString('ko-KR')}) 미포함`,c:'wn'})}
  else{auto.forEach(a=>{const s=b.lines.find(l=>l.src==='auto'&&l.ref===a.ref);if(s&&s.removed&&s.excl){ex.push({id:s.id,ref:a.ref,noShip:!!a.noShip,item:a.item||s.item,orderNo:a.orderNo||s.orderNo,qty:a.shipOnly?a.ships.reduce((x,y)=>x+y.qty,0):a.qty,why:s.excl,at:s.exclAt||''});return}
-   if(a.shipOnly){ships.push(...a.ships);if(a.sIn&&!a.noShip){const q=a.ships.reduce((x,y)=>x+y.qty,0);warn.push({t:`청구 줄 없는 출고: ${a.orderNo} ${q.toLocaleString('ko-KR')} — 매출은 ${a.sIn.length?a.sIn.map(blYmTxt).join(', '):'날짜 없음'} 청구${a.lkIn.length?` · 청구완료 ${a.lkIn.map(blYmTxt).join(', ')}에 포함`:''}`,c:'wn2'})}return}
+   if(a.shipOnly){ships.push(...a.ships);if(a.lkAll){const q=a.ships.reduce((x,y)=>x+y.qty,0);warn.push({t:`청구 줄 없는 출고: ${a.orderNo} ${q.toLocaleString('ko-KR')} — 청구완료 ${a.lkAll.map(blYmTxt).join(', ')}에 이미 포함`,c:'wn2'})}else if(a.sIn&&!a.noShip){const q=a.ships.reduce((x,y)=>x+y.qty,0);warn.push({t:`청구 줄 없는 출고: ${a.orderNo} ${q.toLocaleString('ko-KR')} — 매출은 ${a.sIn.length?a.sIn.map(blYmTxt).join(', '):'날짜 없음'} 청구${a.lkIn.length?` · 청구완료 ${a.lkIn.map(blYmTxt).join(', ')}에 포함`:''}`,c:'wn2'})}return}
    if(s&&s.removed){warn.push({t:`청구서 미포함 출고: ${a.item} ${a.qty.toLocaleString('ko-KR')}`,c:'wn'});return}
    let L;if(s&&s.edited){L={...s,badge:'m',auto:a};if(s.autoQty!==a.qty||s.autoPrice!==a.price)L.changed=true}else L={id:'a_'+a.ref,src:'auto',ref:a.ref,item:a.item,spec:a.spec,qty:a.qty,price:a.price,vat:'ex',total:0,memo:'',badge:a.sl?'s':'a',auto:a,priceSrc:a.priceSrc,sample:a.sample};
    L.orderNo=a.orderNo;lines.push(L);ships.push(...a.ships)});
