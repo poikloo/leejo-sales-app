@@ -49,7 +49,9 @@ function blAuto(ym){const R={},add=(c,e)=>(R[c]=R[c]||[]).push(e),ON=new Set();
   const S=k?SI.get(k)||[]:[];
   if(S.length&&blSplitBy(o,S)){if(sh.length){const x=S[0];add(o.client,{ref:o.id,orderNo:o.no,item:x.item||o.item||o.no,spec:x.color||blSpec(o),unit:o.unit||'YD',qty:SH.reduce((a,s)=>a+s.qty,0),price:x.sample?0:+x.unitPrice||0,sample:!!x.sample,priceSrc:x.sample?'샘플':'매출 관리',sl:1,split:1,ships:SH})}return}
   if(S.length){const M=S.filter(x=>blSlYm(x,o)===ym);M.forEach((x,i)=>add(o.client,{ref:S.length===1?o.id:o.id+'|'+x.id,orderNo:o.no,item:x.item||o.item||o.no,spec:x.color||blSpec(o),unit:o.unit||'YD',qty:+x.qty||0,price:x.sample?0:+x.unitPrice||0,sample:!!x.sample,priceSrc:x.sample?'샘플':'매출 관리',sl:1,ships:i?[]:SH}));
-   if(!M.length&&SH.length)add(o.client,{ref:o.id,shipOnly:1,ships:SH});return}
+   // 이 달 출고는 있는데 이 달 매출 행이 없음 → 출고 내역에만. 어디서 청구되는지 알림용 정보(sIn: 매출 행 달, lkIn: 이 오더가 들어 있는 청구완료 청구서 달)
+   if(!M.length&&SH.length){const nc=blNk(o.client),sIn=[...new Set(S.map(x=>blSlYm(x,o)).filter(Boolean))].filter(m=>m!==ym).sort(),lkIn=Object.values(bills).filter(b=>b.locked&&b.frozen&&blNk(b.client)===nc&&(b.frozen.lines||[]).some(l=>blBase(l.ref)===o.id)).map(b=>b.ym).filter((m,i,a)=>a.indexOf(m)===i).sort();
+    add(o.client,{ref:o.id,shipOnly:1,orderNo:o.no,item:o.item||o.no,ships:SH,sIn,lkIn})}return}
   // 이 달 발주 · 출고 없음: 줄 없이 '출고 없음' 청구서로만 보이게 하는 자리표(ref 'n:오더'). 삭제 시 제외되어 사라지고 '제외됨'에서 되돌림
   if(!sh.length){if((o.date||'').slice(0,7)===ym)add(o.client,{ref:'n:'+o.id,noShip:1,shipOnly:1,orderNo:o.no,item:o.item||o.no,qty:0,ships:[]});return}
   const p=blPrice(o);add(o.client,{ref:o.id,orderNo:o.no,item:o.item||o.no,spec:blSpec(o),unit:o.unit||'YD',qty:SH.reduce((a,s)=>a+s.qty,0),price:p.price,priceSrc:p.src,ships:SH})});
@@ -73,7 +75,7 @@ function blView(key,A0){const b=blBill(key),ym=b.ym,client=b.client,Am=A0||blAut
  if(b.locked&&b.frozen){lines=b.frozen.lines||[];ships=b.frozen.ships||[];const ids=new Set(ships.map(s=>s.id)),extra=auto.flatMap(a=>a.ships).filter(s=>!ids.has(s.id));
   if(extra.length)warn.push({t:`청구완료 후 출고 ${extra.length}건 (${extra.reduce((x,s)=>x+s.qty,0).toLocaleString('ko-KR')}) 미포함`,c:'wn'})}
  else{auto.forEach(a=>{const s=b.lines.find(l=>l.src==='auto'&&l.ref===a.ref);if(s&&s.removed&&s.excl){ex.push({id:s.id,ref:a.ref,noShip:!!a.noShip,item:a.item||s.item,orderNo:a.orderNo||s.orderNo,qty:a.shipOnly?a.ships.reduce((x,y)=>x+y.qty,0):a.qty,why:s.excl,at:s.exclAt||''});return}
-   if(a.shipOnly){ships.push(...a.ships);return}
+   if(a.shipOnly){ships.push(...a.ships);if(a.sIn&&!a.noShip){const q=a.ships.reduce((x,y)=>x+y.qty,0);warn.push({t:`청구 줄 없는 출고: ${a.orderNo} ${q.toLocaleString('ko-KR')} — 매출은 ${a.sIn.length?a.sIn.map(blYmTxt).join(', '):'날짜 없음'} 청구${a.lkIn.length?` · 청구완료 ${a.lkIn.map(blYmTxt).join(', ')}에 포함`:''}`,c:'wn2'})}return}
    if(s&&s.removed){warn.push({t:`청구서 미포함 출고: ${a.item} ${a.qty.toLocaleString('ko-KR')}`,c:'wn'});return}
    let L;if(s&&s.edited){L={...s,badge:'m',auto:a};if(s.autoQty!==a.qty||s.autoPrice!==a.price)L.changed=true}else L={id:'a_'+a.ref,src:'auto',ref:a.ref,item:a.item,spec:a.spec,qty:a.qty,price:a.price,vat:'ex',total:0,memo:'',badge:a.sl?'s':'a',auto:a,priceSrc:a.priceSrc,sample:a.sample};
    L.orderNo=a.orderNo;lines.push(L);ships.push(...a.ships)});
