@@ -71,8 +71,8 @@ Object.assign(RQ_H,{
   const b0={...F,ym:F.ym,auto:F.auto},v0=blView(F.id),LB={label:'구분명',issue:'발행 일자',dest:'도착지',memo:'비고'};
   if('label' in s)F.label=rqS(s.label);if('issueDate' in s)F.issue=is||'';if('dest' in s)F.dest=rqS(s.dest);if('memo' in s)F.memo=rqS(s.memo);
   const nA=blAutoLines(F.id).length,conv=a.convertAuto===true,off=s.autoLines===false&&F.auto,mv='month' in s&&rqS(s.month)!==F.ym;
-  if((off||mv)&&nA)it.warns.push(conv?`자동 줄 ${nA}줄을 지금 값 그대로 수동 줄로 바꿉니다`:`자동 줄 ${nA}줄은 이 청구서에서 빠집니다 (${mv?'원래 달':'자동 줄을 받는 다른'} 청구서로) — 남기려면 convertAuto: true`);
-  let k=F.id;if(off)blSetAuto(k,false,conv);if(mv)k=blSetMonth(k,rqS(s.month),conv);if(s.autoLines===true&&!bills[k].auto)blSetAuto(k,true);if(F.locked)blRefreeze(F);
+  if((off||mv)&&nA)it.warns.push(conv?`자동 줄 ${nA}줄을 지금 값 그대로 수동 줄로 바꿉니다${mv?' (원래 달에서는 제외 — 중복 청구 방지)':''}`:`자동 줄 ${nA}줄은 이 청구서에서 빠집니다 (${mv?'원래 달':'자동 줄을 받는 다른'} 청구서로) — 남기려면 convertAuto: true`);
+  let k=F.id;if(mv)k=blSetMonth(k,rqS(s.month),conv,off);else if(off)blSetAuto(k,false,conv);if(s.autoLines===true&&!bills[k].auto)blSetAuto(k,true);if(F.locked)blRefreeze(F);
   it.diff=Object.keys(LB).filter(x=>b0[x]!==F[x]).map(x=>[LB[x],b0[x],F[x]]);if(mv)it.diff.push(['청구 월',b0.ym,F.ym],['청구서 id',b0.id,F.id]);if(b0.auto!==F.auto)it.diff.push(['자동 줄',b0.auto?'켜짐':'꺼짐',F.auto?'켜짐':'꺼짐']);
   const v1=blView(F.id);if(v1.T.tot!==v0.T.tot)it.diff.push(['총액',blWon(v0.T.tot),blWon(v1.T.tot)]);if(!it.diff.length)it.warns.push('바뀌는 내용이 없습니다')},
  'bill.addLine'(a,it){const F=brFind(a,it),L=brLineIn(a,it,'',true);it.summary=`${F?brName(F):'청구서'}에 수동 줄${L&&L.item?` '${L.item}'`:''}을(를) 추가합니다`;if(!F||!L||it.errors.length||!brLockOk(F,a,it,'수동 줄 추가'))return;

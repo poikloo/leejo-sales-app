@@ -210,11 +210,9 @@ function blInfo(key){const v=blView(key),b=v.b;$('dt').textContent='청구서 �
  $('dfoot').innerHTML=`${canDel?`<button class="d" onclick="blDel('${esc(key)}',${nm})">청구서 삭제</button>`:''}<button class="p" onclick="blInfoOk('${esc(key)}')">확인</button><button onclick="dlg.close()">취소</button>`;if(!dlg.open)dlg.showModal()}
 async function blInfoOk(key){const v=blView(key),ym=$('bli_ym').value,au=$('bli_au').checked,is=$('bli_is').value,de=$('bli_de').value.trim(),me=$('bli_me').value.trim(),lb=$('bli_lb')?$('bli_lb').value.trim():v.b.label;
  if(!/^\d{4}-\d{2}$/.test(ym))return uiAlert('청구 월을 고르세요.');const nA=blAutoLines(key).length;let conv=false;
- if((ym!==v.ym||(!au&&v.b.auto))&&nA){const c=await uiChoice(`이 청구서의 자동 줄 ${nA}줄을 어떻게 할까요?
-· 수동 줄로 바꾸기: 지금 값 그대로 수동 줄로 남김 (이후 자동으로 바뀌지 않음)
-· 빼기: ${ym!==v.ym?'원래 달':'자동 줄을 받는 다른'} 청구서로 돌아감`,[{t:'수동 줄로 바꾸기',c:'p'},{t:'빼기'}]);if(c<0)return;conv=c===0}
+ if((ym!==v.ym||(!au&&v.b.auto))&&nA){const mv=ym!==v.ym,c=await uiChoice(`매출·납품에서 자동으로 들어온 ${nA}줄을 어떻게 할까요?`,mv?[{t:'새 달로 같이 옮기기',c:'p'},{t:'원래 달에 두기'}]:[{t:'지금 숫자로 고정',c:'p'},{t:'이 청구서에서 빼기'}]);if(c<0)return;conv=c===0}
  dlg.close();const b=blGet(key);b.issue=is&&is!==blIssue({...v,b:{...b,issue:''}})?is:'';b.dest=de;b.memo=me;b.label=lb;
- if(!au&&b.auto)blSetAuto(key,false,conv);let k=key;if(ym!==v.ym)k=blSetMonth(key,ym,conv);if(au&&!bills[k].auto)blSetAuto(k,true);
+ let k=key;if(ym!==v.ym)k=blSetMonth(key,ym,conv,!au&&b.auto);else if(!au&&b.auto)blSetAuto(key,false,conv);if(au&&!bills[k].auto)blSetAuto(k,true);
  save();blSel=k;if(ym!==v.ym)blYm=ym;render();if(ym!==v.ym)toast(`${blYmTxt(ym)}로 옮겼어요`)}
 async function blDel(key,n){const b=bills[key];if(b&&b.auto&&!blIsPrim(b)&&blView(key).lines.some(l=>l.src==='auto')){dlg.close();return blMergeUi(key)}if(!await uiConfirm(n?`이 청구서를 줄 ${n}개와 함께 삭제할까요?`:'이 청구서를 삭제할까요?'))return;delete bills[key];blSel=null;save();dlg.close();render()}
 // 줄 추가 / 수정
@@ -261,16 +259,24 @@ function blRefreeze(b){if(!b.locked||!b.frozen)return;const man=b.lines.filter(l
  b.frozen={...F,lines:[...ka,...man.map(l=>blFz({...l,badge:'u'}))],ships:[...ks,...man.filter(l=>l.date&&l.qty).map(l=>({id:'m_'+l.id,date:l.date,qty:l.qty,item:l.item,orderNo:l.orderNo||'',memo:''}))].sort((a,c)=>String(a.date).localeCompare(String(c.date)))}}
 // 지금 이 청구서에 보이는 자동 줄 (잠긴 청구서는 고정본)
 const blAutoLines=key=>{const b=blBill(key);return b.locked&&b.frozen?(b.frozen.lines||[]).filter(l=>l.src!=='manual'):blView(key).lines.filter(l=>l.src==='auto')};
-// 자동 줄 정리: convert=true → 같은 값의 수동 줄로 바꿔 남김, false → 뺌(그 줄은 자동 줄을 받는 청구서로 감)
-function blDropAuto(b,convert){const A=blAutoLines(b.id);if(convert)A.forEach(l=>b.lines.push(blNormLine({src:'manual',item:l.item,spec:l.spec,orderNo:l.orderNo||'',qty:l.qty,price:l.price,vat:l.vat,total:l.total,memo:l.memo})));
- b.lines=b.lines.filter(l=>l.src==='manual');b.own=[];if(b.locked&&b.frozen)b.frozen={...b.frozen,lines:(b.frozen.lines||[]).filter(l=>l.src==='manual'),ships:(b.frozen.ships||[]).filter(x=>String(x.id).startsWith('m_'))};return A.length}
+// 자동 줄 정리: convert=true → 같은 값의 수동 줄로 바꿔 남김(그 출고 내역도 이 청구서 출고 줄로 함께), false → 뺌(그 줄은 자동 줄을 받는 청구서로 감)
+// 돌려줌: n=줄 수, ex=수동으로 바꾼 자동 줄(원래 받던 청구서에서 제외할 것), keep=이 청구서에 있던 자동 줄 기록(수정·뺌·제외) 중 넘겨 줄 것
+function blDropAuto(b,convert){const A=blAutoLines(b.id),ex=[];
+ if(convert){A.forEach(l=>{b.lines.push(blNormLine({src:'manual',item:l.item,spec:l.spec,orderNo:l.orderNo||'',qty:l.qty,price:l.price,vat:l.vat,total:l.total,memo:l.memo}));if(l.ref)ex.push({ref:l.ref,item:l.item,orderNo:l.orderNo||'',qty:l.qty})});
+  const sh=A.flatMap(l=>l.auto&&l.auto.ships||[]);if(sh.length)b.ships=[...(b.ships||[]),...sh.map(x=>blNormShip({...x,id:''}))]}
+ const X=new Set(ex.map(e=>e.ref)),keep=b.lines.filter(l=>l.src==='auto'&&!X.has(l.ref));
+ b.lines=b.lines.filter(l=>l.src==='manual');b.own=[];if(b.locked&&b.frozen)b.frozen={...b.frozen,lines:(b.frozen.lines||[]).filter(l=>l.src==='manual'),ships:(b.frozen.ships||[]).filter(x=>String(x.id).startsWith('m_'))};return {n:A.length,ex,keep}}
+// 뺀 뒤 그 달(ym)에서 자동 줄을 받는 청구서 정리: 수동으로 바꿔 가져간 줄은 거기서 제외(같은 수량이 두 번 청구되지 않게, '제외됨'에서 되돌릴 수 있음), 수정·뺌·제외 기록은 그 청구서로 넘김
+function blHandOff(ym,c,r){r.ex.forEach(e=>blExclPut(blGet(blOwner(ym,c,e.ref)),[e],'dup'));
+ r.keep.forEach(l=>{const T=blGet(blOwner(ym,c,l.ref));if(!T.lines.some(x=>x.src==='auto'&&x.ref===l.ref))T.lines.push(l)})}
 function blSetAuto(key,on,convert){const b=blGet(key);if(b.auto===!!on)return 0;let n=0;
- if(!on){n=blDropAuto(b,!!convert);b.auto=false}
+ if(!on){const r=blDropAuto(b,!!convert);b.auto=false;blHandOff(b.ym,b.client,r);n=r.n}
  else{b.auto=true;const H=b.id+'#auto',x=bills[H];if(blIsPrim(b)&&x&&!x.locked&&!x.lines.some(l=>l.src==='manual')){delete bills[H]}} // 기본 청구서가 다시 켜면 빈 '#auto' 청구서는 정리
  blRefreeze(b);return n}
-// 청구 월 옮기기: 자동 줄은 원래 달에 남김(convert=true면 수동 줄로 바꿔 함께 옮김). 새 달에 기본 청구서가 없고 자동 줄이 켜져 있으면 그 달 기본 청구서가 됨, 아니면 그 달의 나눈 청구서
-function blSetMonth(key,ym,convert){const b=blGet(key);if(!/^\d{4}-\d{2}$/.test(ym))throw new Error('월(YYYY-MM)이 올바르지 않습니다');if(b.ym===ym)return key;
- blDropAuto(b,!!convert);blRefreeze(b);const P=blKey(ym,b.client);delete bills[key];b.ym=ym;b.id=b.auto&&!bills[P]?P:P+'#'+uid();if(!b.created)b.created=new Date().toISOString();bills[b.id]=b;return b.id}
+// 청구 월 옮기기: convert=false → 자동 줄은 원래 달에 둠. convert=true → 수동 줄로 바꿔 함께 옮기고 원래 달에서는 그 줄을 제외(중복 청구 방지).
+// off=true → 자동 줄도 끔(원래 달 정리는 옮긴 뒤에). 새 달에 기본 청구서가 없고 자동 줄이 켜져 있으면 그 달 기본 청구서가 됨, 아니면 그 달의 나눈 청구서
+function blSetMonth(key,ym,convert,off){const b=blGet(key);if(!/^\d{4}-\d{2}$/.test(ym))throw new Error('월(YYYY-MM)이 올바르지 않습니다');if(b.ym===ym)return key;
+ const y0=b.ym,r=blDropAuto(b,!!convert);if(off)b.auto=false;blRefreeze(b);const P=blKey(ym,b.client);delete bills[key];b.ym=ym;b.id=b.auto&&!bills[P]?P:P+'#'+uid();if(!b.created)b.created=new Date().toISOString();bills[b.id]=b;blHandOff(y0,b.client,r);return b.id}
 function blRemoveCore(key){if(!bills[key])return false;delete bills[key];return true}
 // 화면: 줄 고르기 → 나누기 / 옮기기 / 합치기
 let blChk=new Set(),blSChk=new Set(),blChkKey='';
