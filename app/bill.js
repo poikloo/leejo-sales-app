@@ -48,7 +48,10 @@ function blAuto(ym){const R={},add=(c,e)=>(R[c]=R[c]||[]).push(e),ON=new Set();
   const SH=sh.map(s=>({id:s.id,date:s.date,qty:+s.qty||0,item:o.item||o.no,orderNo:o.no,memo:s.memo||'',from:s.from||'',dest:s.dest||'',oid:o.id})).sort((a,b)=>a.date.localeCompare(b.date));
   const S=k?SI.get(k)||[]:[];
   if(S.length&&blSplitBy(o,S)){if(sh.length){const x=S[0];add(o.client,{ref:o.id,orderNo:o.no,item:x.item||o.item||o.no,spec:x.color||blSpec(o),unit:o.unit||'YD',qty:SH.reduce((a,s)=>a+s.qty,0),price:x.sample?0:+x.unitPrice||0,sample:!!x.sample,priceSrc:x.sample?'샘플':'매출 관리',sl:1,split:1,ships:SH})}return}
-  if(S.length){const M=S.filter(x=>blSlYm(x,o)===ym);M.forEach((x,i)=>add(o.client,{ref:S.length===1?o.id:o.id+'|'+x.id,orderNo:o.no,item:x.item||o.item||o.no,spec:x.color||blSpec(o),unit:o.unit||'YD',qty:+x.qty||0,price:x.sample?0:+x.unitPrice||0,sample:!!x.sample,priceSrc:x.sample?'샘플':'매출 관리',sl:1,ships:i?[]:SH}));
+  if(S.length){const M=S.filter(x=>blSlYm(x,o)===ym);
+   // 알림용: 이 달 최종 납품 수량(mq)과 다른 달 납품(oth) — 매출 행 수량이 이 달 출고보다 클 때 어디 납품분인지 보여 줌
+   let oth=null;if(M.length){oth={};finalShips(o).forEach(s=>{const m=blDate(s.date).slice(0,7);if(m&&m!==ym&&+s.qty)oth[m]=(oth[m]||0)+(+s.qty)})}const mq=SH.reduce((a,s)=>a+s.qty,0);
+   M.forEach((x,i)=>add(o.client,{ref:S.length===1?o.id:o.id+'|'+x.id,orderNo:o.no,item:x.item||o.item||o.no,spec:x.color||blSpec(o),unit:o.unit||'YD',qty:+x.qty||0,price:x.sample?0:+x.unitPrice||0,sample:!!x.sample,priceSrc:x.sample?'샘플':'매출 관리',sl:1,ships:i?[]:SH,oid:o.id,mq,oth}));
    // 이 달 출고는 있는데 이 달 매출 행이 없음 → 출고 내역에만. 어디서 청구되는지 알림용 정보(sIn: 매출 행 달, lkIn: 이 오더가 들어 있는 청구완료 청구서 달)
    if(!M.length&&SH.length){const nc=blNk(o.client),sIn=[...new Set(S.map(x=>blSlYm(x,o)).filter(Boolean))].filter(m=>m!==ym).sort(),lkIn=Object.values(bills).filter(b=>b.locked&&b.frozen&&blNk(b.client)===nc&&(b.frozen.lines||[]).some(l=>blBase(l.ref)===o.id)).map(b=>b.ym).filter((m,i,a)=>a.indexOf(m)===i).sort();
     add(o.client,{ref:o.id,shipOnly:1,orderNo:o.no,item:o.item||o.no,ships:SH,sIn,lkIn})}return}
@@ -79,7 +82,14 @@ function blView(key,A0){const b=blBill(key),ym=b.ym,client=b.client,Am=A0||blAut
    if(s&&s.removed){warn.push({t:`청구서 미포함 출고: ${a.item} ${a.qty.toLocaleString('ko-KR')}`,c:'wn'});return}
    let L;if(s&&s.edited){L={...s,badge:'m',auto:a};if(s.autoQty!==a.qty||s.autoPrice!==a.price)L.changed=true}else L={id:'a_'+a.ref,src:'auto',ref:a.ref,item:a.item,spec:a.spec,qty:a.qty,price:a.price,vat:'ex',total:0,memo:'',badge:a.sl?'s':'a',auto:a,priceSrc:a.priceSrc,sample:a.sample};
    L.orderNo=a.orderNo;lines.push(L);ships.push(...a.ships)});
-  b.lines.filter(l=>b.auto&&l.src==='auto'&&!l.removed&&!auto.some(a=>!a.shipOnly&&a.ref===l.ref)).forEach(l=>lines.push({...l,badge:'m',gone:true}));
+  b.lines.filter(l=>b.auto&&l.src==='auto'&&!l.removed&&!auto.some(a=>!a.shipOnly&&a.ref===l.ref)).forEach(l=>{lines.push({...l,badge:'m',gone:true});
+   // 수정해 둔 줄인데 지금 데이터로는 이 달 대상이 아님 → 다른 달에서 다시 청구될 수 있음
+   const o=orders.find(x=>x.id===blBase(l.ref)),ms=o?[...new Set(sales.filter(x=>blNk(x.orderNo)===blNk(o.no)).map(x=>blSlYm(x,o)).concat(finalShips(o).map(s=>blDate(s.date).slice(0,7))).filter(m=>m&&m!==ym))].sort():[];
+   warn.push({t:`이 달 대상 아닌 수정한 줄: ${l.orderNo||l.item} ${(+l.qty||0).toLocaleString('ko-KR')}${ms.length?` — 지금은 ${ms.map(blYmTxt).join(', ')} 매출·출고`:''}`,c:'wn2'})});
+  // 청구 수량 > 이 달 출고 (매출 행 하나에 다른 달 납품까지 들어 있음 — 납품 달별 나눔이 꺼진 경우 등)
+  {const G=new Map();lines.forEach(l=>{const a=l.auto;if(!a||!a.oth||l.edited)return;const g=G.get(a.oid)||{n:a.orderNo,q:0,mq:a.mq,oth:a.oth};g.q+=+l.qty||0;G.set(a.oid,g)});
+   G.forEach((g,oid)=>{const om=Object.keys(g.oth).sort();if(!om.length||g.q<=g.mq)return;const fq=n=>(+n||0).toLocaleString('ko-KR');
+    warn.push({t:`청구 ${fq(g.q)} > 이 달 출고 ${fq(g.mq)}: ${g.n} — 다른 달 출고 ${om.map(m=>{const x=bills[blOwner(m,client,oid)];return `${blYmTxt(m)} ${fq(g.oth[m])}${x&&x.locked?' (청구완료)':''}`}).join(', ')}`,c:'wn2'})})}
   b.lines.filter(l=>l.src==='manual').forEach(l=>{lines.push({...l,badge:'u'});if(l.date&&l.qty)ships.push({id:'m_'+l.id,date:l.date,qty:l.qty,item:l.item,orderNo:l.orderNo||'',memo:l.sMemo||'',from:l.sFrom||'',dest:l.sDest||''})});
   (b.ships||[]).forEach(x=>ships.push({...x,bo:1}));
   lines.forEach(l=>{l.c=blCalc(l);if(l.vat==='ex'&&l.qty&&!l.price&&!l.sample)warn.push({t:`단가 없음: ${l.item}`,c:'wn'});if(l.changed)warn.push({t:`자동 값 바뀜 (수정한 줄): ${l.item}`,c:'wn2'})});
