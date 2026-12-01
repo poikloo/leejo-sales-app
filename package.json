@@ -20,6 +20,7 @@
     "files": [
       "main.js",
       "trpstamp.js",
+      "trfeexlsx.js",
       "preload.js",
       "gdrive.js",
       "requests.js",

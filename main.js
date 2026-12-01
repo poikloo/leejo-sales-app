@@ -245,6 +245,19 @@ ipcMain.handle('attRead',(e,k,rel)=>{try{const a=attAbs(k,rel);return fs.existsS
 // ===== 시험성적서 원본 PDF: 고르기 · 기준 기입 · 저장 =====
 ipcMain.handle('trpPick',async(e)=>{const r=process.env.IJO_SHOT&&process.env.IJO_TRP?{filePaths:[process.env.IJO_TRP]}:await dialog.showOpenDialog(dlgParent(e),{filters:[{name:'PDF',extensions:['pdf']}],properties:['openFile']});
   const f=!r.canceled&&r.filePaths[0];if(!f||!/\.pdf$/i.test(f)||!fs.statSync(f).isFile())return null;return {path:f,name:path.basename(f),b64:fs.readFileSync(f).toString('base64')}});
+// 시험분석료 정리: 청구내역서 PDF 고르기 · 총무팀 엑셀(새 파일 / 기존 파일에 시트 추가)
+ipcMain.handle('trfeePick',async(e)=>{const r=process.env.IJO_SHOT&&process.env.IJO_TRFEE?{filePaths:[process.env.IJO_TRFEE]}:await dialog.showOpenDialog(dlgParent(e),{filters:[{name:'PDF',extensions:['pdf']}],properties:['openFile']});
+  const f=!r.canceled&&r.filePaths[0];if(!f||!/\.pdf$/i.test(f)||!fs.statSync(f).isFile())return null;return {name:path.basename(f),b64:fs.readFileSync(f).toString('base64')}});
+const trfeeBusy=err=>/EBUSY|EPERM|EACCES/.test(String(err&&err.code||err))?'엑셀에서 파일을 닫고 다시 해 주세요.':String(err&&err.message||err);
+ipcMain.handle('trfeeXlsxNew',async(e,d,name)=>{name=path.basename(String(name||'시험분석료.xlsx')).replace(/[\\/:*?"<>|\x00-\x1f]/g,'_');
+  const r=process.env.IJO_SHOT&&process.env.IJO_SAVEAS?{filePath:process.env.IJO_SAVEAS}:await dialog.showSaveDialog(dlgParent(e),{defaultPath:path.join(app.getPath('documents'),name),filters:[{name:'Excel',extensions:['xlsx']}]});
+  if(r.canceled||!r.filePath)return null;try{const wb=await require('./trfeexlsx.js').newBook(d||{});await wb.xlsx.writeFile(r.filePath);return {path:r.filePath}}catch(err){return {error:trfeeBusy(err)}}});
+const trfeeBooks=new Set();
+ipcMain.handle('trfeeBookPick',async(e)=>{const r=process.env.IJO_SHOT&&process.env.IJO_TRFEE_BOOK?{filePaths:[process.env.IJO_TRFEE_BOOK]}:await dialog.showOpenDialog(dlgParent(e),{filters:[{name:'Excel',extensions:['xlsx']}],properties:['openFile']});
+  const f=!r.canceled&&r.filePaths[0];if(!f||!/\.xlsx$/i.test(f)||!fs.statSync(f).isFile())return null;
+  try{const sheets=await require('./trfeexlsx.js').sheets(f);trfeeBooks.add(f);return {path:f,name:path.basename(f),sheets}}catch(err){return {error:trfeeBusy(err)}}});
+ipcMain.handle('trfeeAppend',async(e,f,d,replace)=>{f=String(f||'');if(!trfeeBooks.has(f))return {error:'파일을 다시 골라 주세요.'};
+  try{return await require('./trfeexlsx.js').append(f,d||{},!!replace)}catch(err){return {error:trfeeBusy(err)}}});
 ipcMain.handle('trpStamp',async(e,b64,plan,opt={})=>{let front=null;if(opt.front){const {w,f}=await renderPDF(String(opt.front));try{front=await w.webContents.printToPDF({pageSize:'A4',printBackground:true,preferCSSPageSize:true})}finally{w.destroy();fs.rmSync(f,{force:true})}}
   const out=await require('./trpstamp.js').stamp(Buffer.from(String(b64||''),'base64'),plan||{},{subset:opt.subset!==false,front});return Buffer.from(out).toString('base64')});
 ipcMain.handle('trpSaveAs',async(e,b64,name)=>{name=path.basename(String(name||'시험성적서_기준.pdf')).replace(/[\\/:*?"<>|\x00-\x1f]/g,'_');
