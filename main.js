@@ -242,6 +242,14 @@ ipcMain.handle('dcGc',(e,keep)=>{const K=new Set((Array.isArray(keep)?keep:[]).m
 ipcMain.handle('fileOpen',async(e,k,rel)=>{let a;try{a=attAbs(k,rel)}catch(err){return false}if(!fs.existsSync(a))return false;if(process.env.IJO_SHOT){console.log('FILEOPEN '+k+' '+rel);return true}return !(await shell.openPath(a))});
 ipcMain.handle('fileReveal',(e,k,rel)=>{let a;try{a=attAbs(k,rel)}catch(err){return false}if(!fs.existsSync(a))return false;if(process.env.IJO_SHOT){console.log('FILEREVEAL '+k+' '+rel);return true}shell.showItemInFolder(a);return true});
 ipcMain.handle('attRead',(e,k,rel)=>{try{const a=attAbs(k,rel);return fs.existsSync(a)?fs.readFileSync(a).toString('base64'):null}catch(err){return null}});
+// ===== 시험성적서 원본 PDF: 고르기 · 기준 기입 · 저장 =====
+ipcMain.handle('trpPick',async(e)=>{const r=process.env.IJO_SHOT&&process.env.IJO_TRP?{filePaths:[process.env.IJO_TRP]}:await dialog.showOpenDialog(dlgParent(e),{filters:[{name:'PDF',extensions:['pdf']}],properties:['openFile']});
+  const f=!r.canceled&&r.filePaths[0];if(!f||!/\.pdf$/i.test(f)||!fs.statSync(f).isFile())return null;return {path:f,name:path.basename(f),b64:fs.readFileSync(f).toString('base64')}});
+ipcMain.handle('trpStamp',async(e,b64,plan,opt={})=>{let front=null;if(opt.front){const {w,f}=await renderPDF(String(opt.front));try{front=await w.webContents.printToPDF({pageSize:'A4',printBackground:true,preferCSSPageSize:true})}finally{w.destroy();fs.rmSync(f,{force:true})}}
+  const out=await require('./trpstamp.js').stamp(Buffer.from(String(b64||''),'base64'),plan||{},{subset:opt.subset!==false,front});return Buffer.from(out).toString('base64')});
+ipcMain.handle('trpSaveAs',async(e,b64,name)=>{name=path.basename(String(name||'시험성적서_기준.pdf')).replace(/[\\/:*?"<>|\x00-\x1f]/g,'_');
+  const r=process.env.IJO_SHOT&&process.env.IJO_SAVEAS?{filePath:process.env.IJO_SAVEAS}:await dialog.showSaveDialog(dlgParent(e),{defaultPath:path.join(app.getPath('documents'),name),filters:[{name:'PDF',extensions:['pdf']}]});
+  if(r.canceled||!r.filePath)return null;fs.writeFileSync(r.filePath,Buffer.from(String(b64||''),'base64'));return r.filePath});
 ipcMain.handle('attWrite',(e,k,rel,b64)=>{const a=attAbs(k,rel);if(!(ATT_EXT.test(a)||k==='wf'&&/^qs-/.test(String(rel))&&QS_EXT.test(a)))throw new Error('PDF·이미지만 복원');fs.mkdirSync(path.dirname(a),{recursive:true});fs.writeFileSync(a,Buffer.from(String(b64||''),'base64'));return true});
 ipcMain.on('load',e=>{e.returnValue=readData()});
 ipcMain.handle('save',(e,d)=>writeData(d));

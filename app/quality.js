@@ -47,7 +47,8 @@ table.qst tr.r{cursor:pointer}table.qst tr.r:hover td{background:#f7f9fc}table.q
 .cmpsum{border-radius:6px;padding:8px 10px;margin:8px 0;font-weight:bold;font-size:12px;background:#eef2f6}.cmpsum.ng{background:#fdecea;color:#c0392b}.cmpsum.ok{background:#e6f4ea;color:#1e7e34}
 table.qst tr.x td{background:#fdecea}.cmpwrap{overflow-x:auto;max-width:100%}table.cmpt{min-width:796px;table-layout:fixed}table.cmpt tr.sub td{border-top:1px dashed #e3e7ec;font-size:12px}table.cmpt tr.sub td:nth-child(2){padding-left:14px;text-align:left}.jdm{color:#8a94a0;font-size:9px;margin-left:1px}.cmpo{color:#1e7e34;font-weight:bold}.cmpx{color:#c0392b;font-weight:bold}table.qst input{width:100%;box-sizing:border-box;padding:3px 4px;text-align:center;font-size:12px}
 #trcmp details{background:#f5f7fa;border-radius:6px;margin-top:8px;padding:6px 8px}#trcmp summary{cursor:pointer;font-weight:bold;font-size:12px}
-.trt tr.r.cur td{background:#e8f0fe}`;document.head.appendChild(s)})();
+.trt tr.r.cur td{background:#e8f0fe}
+.trp{border:1px solid #dfe5ee;border-radius:8px;padding:8px;margin:8px 0;background:#fbfcfe}.trp .qsbar{margin-bottom:6px}.trp .qsbar small{max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}table.trpt{min-width:456px}.trpo{display:flex;gap:6px;align-items:center;margin-top:6px;flex-wrap:wrap}.trpo #trp_memo{flex:1;min-width:160px}.trpo label{font-size:12px;display:flex;gap:4px;align-items:center}`;document.head.appendChild(s)})();
 
 // ---- 목록 ----
 function qsList(){const k=gsN(qsF.k);return qualities.filter(q=>(!qsF.cat||q.cat===qsF.cat)&&(!qsF.ir||(qsF.ir==='y')===q.ir)&&(!k||gsN([q.name,q.cat,q.spec,q.usage,q.material,...q.fabrics.flatMap(f=>[f.name,...f.rows.flatMap(r=>[r.item,r.method])])].join(' ')).includes(k)))
@@ -201,6 +202,7 @@ function trCmpRender(){const sec=$('p_testrpt'),el=$('trcmp');if(!sec||!el)retur
  <div class="muted" style="font-size:12px;margin-bottom:6px">${esc(t.name)}${t.lab?' · '+esc(t.lab):''}${t.done?' · 완료 '+esc(t.done):''}</div>
  ${qualities.length?`<div class="qsbar"><span style="font-size:12px">연결된 품질 기준</span><select id="tc_q" onchange="trCmpQ()"><option value="">(연결 안 함)</option>${qualities.map(x=>`<option value="${x.id}"${q&&q.id===x.id?' selected':''}>${esc(x.name)}</option>`).join('')}</select>${q?`<select id="tc_f" onchange="trCmpLink()">${q.fabrics.map(x=>`<option value="${x.id}"${f&&f.id===x.id?' selected':''}>${esc(x.name)}</option>`).join('')}</select><a href="#" onclick="event.preventDefault();go('quality');qsPick('${q.id}');qsTab='${f?f.id:''}';qsRenderDet()" style="font-size:12px">↗ 기준 보기</a>`:''}</div>`
   :'<div class="muted" style="font-size:12px">등록된 품질 기준이 없습니다.</div>'}
+ ${typeof trpHTML==='function'?trpHTML(t):''}
  ${q?`<div class="cmpsum ${ng.length?'ng':done&&done===L.length?'ok':''}" id="tc_sum">${trCmpSum(L)}</div>
  ${f&&f.rows.length?`<div class="cmpwrap"><table class="qst cmpt" data-rz="tr_cmp2"><colgroup><col style="width:100px"><col style="width:110px"><col style="width:130px"><col style="width:60px"><col style="width:110px"><col style="width:46px"><col style="width:130px"><col style="width:110px"></colgroup><thead><tr><th>항목</th><th>구분</th><th>기준</th><th>단위</th><th>결과</th><th>판정</th><th>비고</th><th>시험방법</th></tr></thead><tbody>${rowsH}</tbody></table></div>`:'<div class="muted" style="font-size:12px">이 원단에 시험항목이 없습니다.</div>'}
  ${exH}${patH}

@@ -1,0 +1,85 @@
+// ===== TEST REPORT: 시험성적서 원본 PDF 자동 읽기 → 품질 기준 판정 → 원본에 기준·판정 기입해 저장 =====
+// t.trp = {memo 표지 메모, res 표지 판정('합격'|'불합격'|'' 자동), sum 요약표 1쪽, st{mk:기입 글자}, jf{mk:true|false 직접 판정}}
+let trpC={};// t.id → {P 읽은 결과, b64, name}
+const trpB=b64=>{const s=atob(b64),u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return u};
+const trpU=u=>{let s='';for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode.apply(null,u.subarray(i,i+32768));return btoa(s)};
+const trpOpt=()=>typeof PDFOPT!=='undefined'?PDFOPT:{isEvalSupported:false};
+async function trpParse(b64){return TRP.parse(await TRP.readPdf(pdfjsLib,trpB(b64),trpOpt()))}
+const TRP_SCAN='스캔한 PDF라 글자를 읽을 수 없어요.\n시험기관에서 받은 원본 PDF를 넣어 주세요.';
+const trpT=t=>(t.trp=t.trp||{memo:'',res:'',sum:false,st:{},jf:{}});
+// 연결 기준의 무늬 탭 염색견뢰도(색상별) → 표지 색상과 맞는 색
+function trpFast(q,f,color){if(!q)return null;const pats=q.patterns.filter(p=>!p.applies||!f||p.applies.split(/[,·]/).map(s=>gsN(s)).includes(gsN(f.name)));const c=gsN(String(color||'').replace(/^\([A-Z]\)\s*/,''));
+ for(const p of pats){if(!p.fast.length)continue;let ci=p.fast.findIndex(x=>gsN(x.color)&&c&&(c.includes(gsN(x.color))||gsN(x.color).includes(c)));if(ci<0&&p.fast.length===1)ci=0;if(ci<0)continue;
+  return QS_FAST.map((kind,i)=>({key:`F|${p.id}|${ci}|${i}`,kind,std:p.fast[ci].v[i]}))}return null}
+const trpJ=(a,v)=>{if(!a||!v)return null;return qsJudge(a.fast&&!/이상|이하/.test(a.std)?a.std+' 이상':a.std,v)};
+// 읽은 블록 × 연결 기준 → 줄마다 {a 기준 연결, v 결과, j 판정}
+function trpRows(t,P){const q=t.qs&&qsGet(t.qs.id),f=q&&(q.fabrics.find(x=>x.id===t.qs.fab)||q.fabrics[0]),fast=trpFast(q,f,P.cover.color);
+ return P.blocks.map(b=>({b,A:f||fast?TRP.assign(b,f?f.rows:[],qsParts,fast):b.rows.map(()=>null)}))}
+// 결과를 기준 비교 표(t.qs.res)에 넣음. over=false면 빈 칸만 채움
+function trpFill(t,P,over){if(!t.qs)return 0;const res=(t.qs.res=t.qs.res||{}),G=new Map();let n=0;
+ trpRows(t,P).forEach(({b,A})=>A.forEach((a,i)=>{if(!a)return;if(!G.has(a.key))G.set(a.key,[]);G.get(a.key).push({a,x:b.rows[i]})}));
+ G.forEach((L,k)=>{let v;if(L.some(e=>e.a.part)){const sp=qsParts(L[0].a.row.std)||{};v=Object.keys(sp).map(p=>{const e=L.find(e=>e.a.part&&e.a.part.toUpperCase()===p);return e?`${p} ${e.x.res}`:''}).filter(Boolean).join(' / ')}
+  else if(L.length===1)v=L[0].x.res;else{const avg=L.find(e=>/^평균/.test(TRP.nz(e.x.sub)));const bad=L.find(e=>trpJ(e.a,e.x.res)===false);
+   if(bad)v=bad.x.res;else if(avg)v=avg.x.res;else{const lo=/이하|미만/.test(L[0].a.std);v=L.map(e=>e.x.res).sort((p,q)=>(qsNum(p)-qsNum(q))*(lo?-1:1))[0]}}
+  if(v&&(over||!res[k])){res[k]=v;if(t.qs.jd)delete t.qs.jd[k];n++}});return n}
+// 기입 위치·글자·판정
+function trpPlan(t,P){const T=trpT(t),M=[],jd=(t.qs&&t.qs.jd)||{};
+ trpRows(t,P).forEach(({b,A},bi)=>{const R=b.rows.map((x,i)=>{const a=A[i],mk=`${b.page}:${Math.round(x.y)}`,j0=a?(a.key in jd?jd[a.key]:trpJ(a,x.res)):null;return {mk,x,a,j:j0,txt:a?(j0===true&&!a.part&&gsN(a.std)===gsN(x.res)&&!/^[\d.\s]+$/.test(x.res)?'✓':TRP.fmt(a.std,j0,a.fast)):''}});
+  const lb=String(b.item||'').replace(/\(.*?\)/g,'').replace(/\s+/g,' ').trim()||b.title;let G;
+  const same=R.length>1&&R.every(r=>r.a&&r.txt&&r.txt===R[0].txt&&!r.a.part);
+  if(same){const avg=R.find(r=>/^평균/.test(TRP.nz(r.x.sub)));let y;if(avg)y=avg.x.y;else{const n=R.length;y=n%2?R[(n-1)/2].x.y:(R[n/2-1].x.y+R[n/2].x.y)/2}
+   const mk=`${b.page}:${Math.round(avg?avg.x.y:R[0].x.y)}`;G=[{mk,y,auto:R[0].txt,j:R.some(r=>r.j===false)?false:R.every(r=>r.j===true)?true:null,label:lb,sub:avg?'평균':'전체',res:avg?avg.x.res:R.map(r=>r.x.res).join(' / '),key:R[0].a.key}]}
+  else G=R.map(r=>({mk:r.mk,y:r.x.y,auto:r.txt,j:r.j,label:lb,sub:r.x.sub,res:r.x.res,key:r.a&&r.a.key}));
+  G.forEach(g=>{const st=T.st[g.mk],txt=st!=null?st:g.auto,j=g.mk in T.jf?T.jf[g.mk]:g.j;M.push({...g,bi,page:b.page,x:b.stdCx,w:b.stdW,text:txt,fail:j===false,j,check:txt==='✓'})})});
+ const ng=M.filter(m=>m.j===false),filled=M.filter(m=>m.text),auto=ng.length?'불합격':filled.length&&filled.every(m=>m.j===true)?'합격':'';
+ const res=T.res||auto,fl=[...new Set(ng.map(m=>m.label+(m.sub&&!/회$|평균/.test(m.sub)&&M.filter(x=>x.bi===m.bi).length>1?`(${m.sub})`:'')))];
+ const pg=P.pages[0]||{w:595,h:842},cv=P.cover,my=cv.tblLow&&cv.boxTop&&cv.tblLow>cv.boxTop?(cv.tblLow+cv.boxTop)/2+12:pg.h-435;
+ return {M,auto,res,fl,cover:{page:0,result:res,rx:pg.w-65,ry:pg.h-60,memo:T.memo,sum:res==='불합격'?(fl.length?fl.join(', ')+' 불합격':'불합격'):res==='합격'?'합격':'',fail:res==='불합격',mx:pg.w/2,my},
+  marks:M.filter(m=>m.text).map(m=>({page:m.page,x:m.x,y:m.y,w:m.w,text:m.text,fail:m.fail,check:m.check}))}}
+// ---- 열기 · 읽기 ----
+async function trpLoadFile(t){const f=wfFiles.find(x=>x.kind==='tr'&&x.orderId===t.id&&/\.pdf$/i.test(x.name));if(!f||!A.attRead)return null;const b64=await A.attRead('wf',f.path);return b64?{b64,name:f.name}:null}
+function trpLink(t,P){if(!t.qs){const g=trCmpGuess(t)||trCmpGuess({name:P.cover.name||''});if(g)t.qs=g}}
+// 패널: [PDF 자동 읽기] (over=true: 결과 다시 채움)
+async function trpRead(id,over=true){const t=trs.find(x=>x.id===id);if(!t)return;let r=await trpLoadFile(t);
+ if(!r){if(!A.trpPick)return uiAlert('데스크톱 앱에서만 사용할 수 있어요.');const p=await A.trpPick();if(!p)return;r={b64:p.b64,name:p.name};const P=await trpParse(p.b64);if(P.scanned)return uiAlert(TRP_SCAN);await wfAdd(t.id,[p.path],'tr');trpC[t.id]={P,...r}}
+ else{let P;try{P=await trpParse(r.b64)}catch(e){return uiAlert('PDF를 읽지 못했어요: '+e.message)}if(P.scanned){trpC[t.id]={P,...r};trCmpRender();return over?uiAlert(TRP_SCAN):0}trpC[t.id]={P,...r}}
+ const P=trpC[t.id].P;trpLink(t,P);const n=trpFill(t,P,over);if(over||n){t.updated=now();save()}trCmpRender();if(over)toast(`PDF에서 ${P.blocks.length}개 항목을 읽었어요`)}
+// 목록: [PDF 불러오기] — 새 성적서(같은 접수번호면 그 행)로 등록 + 기준 비교 열기
+async function trpImport(){if(!A.trpPick)return uiAlert('데스크톱 앱에서만 사용할 수 있어요.');const p=await A.trpPick();if(!p)return;let P;
+ try{P=await trpParse(p.b64)}catch(e){return uiAlert('PDF를 읽지 못했어요: '+e.message)}if(P.scanned)return uiAlert(TRP_SCAN);
+ const c=P.cover,nm=String(c.name||'').replace(/^\([A-Z]\)\s*/,'').trim();let t=c.no&&trs.find(x=>trNoKey(x.no)===trNoKey(c.no));
+ const labs=[...new Set(trs.map(x=>x.lab).filter(Boolean))],lab=labs.find(l=>gsN(c.text).includes(gsN(l)))||'';
+ if(!t){t=normTr({name:nm||c.no||'시험성적서',lab,no:c.no||'',recv:c.recv||'',done:c.done||'',result:'',updated:now()});trs.push(t)}
+ else{if(!t.recv&&c.recv)t.recv=c.recv;if(!t.done&&c.done)t.done=c.done;if(!t.name&&nm)t.name=nm}
+ if(!wfFiles.some(f=>f.kind==='tr'&&f.orderId===t.id&&f.name===p.name))await wfAdd(t.id,[p.path],'tr');
+ trpC[t.id]={P,b64:p.b64,name:p.name};trpLink(t,P);trpFill(t,P,true);trpApplyRes(t,P);t.updated=now();save();trCmpId=t.id;render();trCmpRender();toast(`${t.no||t.name} · ${P.blocks.length}개 항목을 읽었어요`)}
+function trpApplyRes(t,P){const pl=trpPlan(t,P);if(pl.res){t.result=pl.res;t.fail=pl.res==='불합격'?pl.fl.join(', '):''}}
+// ---- 패널 UI ----
+function trpHTML(t){const C=trpC[t.id],has=wfFiles.some(f=>f.kind==='tr'&&f.orderId===t.id&&/\.pdf$/i.test(f.name));
+ if(!C){if(has&&!trpBusy[t.id]){trpBusy[t.id]=1;setTimeout(()=>trpRead(t.id,false).catch(()=>{}).finally(()=>delete trpBusy[t.id]),0)}
+  return `<div class="trp"><div class="qsbar"><b>성적서 PDF</b><button onclick="trpRead('${t.id}')">PDF 자동 읽기</button></div></div>`}
+ if(C.P.scanned)return `<div class="trp"><div class="qsbar"><b>성적서 PDF</b><span class="neg" style="font-size:12px">스캔한 PDF — 원본 PDF 필요</span><button onclick="trpRead('${t.id}')">다른 PDF</button></div></div>`;
+ const T=trpT(t),pl=trpPlan(t,C.P),ox=j=>j===true?'<span class="cmpo">O</span>':j===false?'<span class="cmpx">X</span>':'<small class="muted">-</small>';
+ const rows=pl.M.map((m,i)=>{const pv=i>0&&pl.M[i-1].bi===m.bi;return `<tr class="${m.j===false?'x':''}"><td class="l">${pv?'':esc(m.label)}</td><td class="l">${esc(m.sub||'')}</td><td>${esc(m.res)}</td><td><input data-mk="${esc(m.mk)}" value="${esc(m.text)}" oninput="trpSt(this)"></td><td style="cursor:pointer" title="판정 바꾸기" onclick="trpJf('${t.id}','${esc(m.mk)}')">${ox(m.j)}${m.mk in T.jf?'<sup class="jdm">•</sup>':''}</td></tr>`}).join('');
+ return `<div class="trp"><div class="qsbar"><b>성적서 PDF</b><small class="muted">${esc(C.name||'')}</small><span style="flex:1"></span><button onclick="trpRead('${t.id}')">다시 읽기</button></div>
+ <div class="cmpwrap"><table class="qst trpt" data-rz="tr_pdf"><colgroup><col style="width:110px"><col style="width:120px"><col style="width:90px"><col style="width:96px"><col style="width:40px"></colgroup><thead><tr><th>항목</th><th>구분</th><th>시험결과</th><th>기준 기입</th><th>판정</th></tr></thead><tbody>${rows||'<tr><td colspan="5">읽은 항목이 없어요</td></tr>'}</tbody></table></div>
+ <div class="trpo"><input id="trp_memo" placeholder="표지 메모" value="${esc(T.memo)}" oninput="trpMemo(this)"><select id="trp_res" onchange="trpRes(this)"><option value="">자동${pl.auto?' ('+pl.auto+')':''}</option><option${T.res==='합격'?' selected':''}>합격</option><option${T.res==='불합격'?' selected':''}>불합격</option></select><label><input type="checkbox" id="trp_sum"${T.sum?' checked':''} onchange="trpT(trs.find(x=>x.id==='${t.id}')).sum=this.checked;save()">요약표 1쪽</label></div>
+ <div class="trpo"><button class="p" onclick="trpSave('${t.id}')">기준 기입 PDF 저장</button></div></div>`}
+const trpBusy={};
+function trpCur(){return trs.find(x=>x.id===trCmpId)}
+function trpSt(inp){const t=trpCur();if(!t)return;const T=trpT(t),C=trpC[t.id],mk=inp.dataset.mk,m=C&&trpPlan({...t,trp:{...T,st:{}}},C.P).M.find(x=>x.mk===mk);if(m&&inp.value===m.auto)delete T.st[mk];else T.st[mk]=inp.value;save()}
+function trpJf(id,mk){const t=trs.find(x=>x.id===id);if(!t)return;const T=trpT(t),c=mk in T.jf?T.jf[mk]:undefined;if(c===undefined)T.jf[mk]=true;else if(c===true)T.jf[mk]=false;else delete T.jf[mk];save();trCmpRender()}
+function trpMemo(inp){const t=trpCur();if(!t)return;trpT(t).memo=inp.value;save()}
+function trpRes(sel){const t=trpCur();if(!t)return;trpT(t).res=sel.value;save()}
+// 요약표 1쪽 (HTML → PDF)
+function trpSumHTML(t,pl,P){const c=P.cover,q=t.qs&&qsGet(t.qs.id),f=q&&(q.fabrics.find(x=>x.id===t.qs.fab)||q.fabrics[0]);
+ return `<!doctype html><html><head><meta charset="utf-8"><style>@page{size:A4;margin:14mm}body{font-family:'Malgun Gothic','맑은 고딕',sans-serif;font-size:11px;color:#111}h1{font-size:18px;margin:0 0 8px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #999;padding:4px 6px}th{background:#eef1f5}.r{color:#c0392b;font-weight:bold}.o{color:#1e4fa0;font-weight:bold}.res{float:right;font-size:18px;border:2px solid;padding:2px 10px}</style></head><body>
+ <h1>시험성적서 기준 비교 <span class="res ${pl.res==='불합격'?'r':'o'}">${esc(pl.res||'-')}</span></h1>
+ <table style="margin-bottom:10px"><tr><th style="width:90px">접수번호</th><td>${esc(c.no||t.no)}</td><th style="width:90px">시료명</th><td>${esc(c.name||t.name)}</td></tr><tr><th>접수일</th><td>${esc(c.recv||t.recv)}</td><th>발행일</th><td>${esc(c.done||t.done)}</td></tr><tr><th>색상</th><td>${esc(c.color||'')}</td><th>품질 기준</th><td>${esc(q?q.name+(f?' / '+f.name:''):'')}</td></tr>${pl.cover.memo?`<tr><th>메모</th><td colspan="3">${esc(pl.cover.memo)}</td></tr>`:''}</table>
+ <table><thead><tr><th>항목</th><th>구분</th><th>시험결과</th><th>기준</th><th style="width:40px">판정</th></tr></thead><tbody>${pl.M.map(m=>`<tr><td>${esc(m.label)}</td><td>${esc(m.sub||'')}</td><td>${esc(m.res)}</td><td>${esc(m.text)}</td><td style="text-align:center" class="${m.j===false?'r':'o'}">${m.j===true?'O':m.j===false?'X':'-'}</td></tr>`).join('')}</tbody></table>
+ ${pl.fl.length?`<p class="r">불합격: ${esc(pl.fl.join(', '))}</p>`:''}</body></html>`}
+async function trpSave(id){const t=trs.find(x=>x.id===id),C=t&&trpC[id];if(!C||C.P.scanned)return;if(!A.trpStamp)return uiAlert('데스크톱 앱에서만 사용할 수 있어요.');
+ const pl=trpPlan(t,C.P),plan={cover:pl.cover,marks:pl.marks},front=trpT(t).sum?trpSumHTML(t,pl,C.P):null;let out;
+ try{out=await A.trpStamp(C.b64,plan,{front})}catch(e){return uiAlert('PDF를 만들지 못했어요: '+(e.message||e))}
+ const nm=(C.name||'시험성적서.pdf').replace(/\.pdf$/i,'')+'_기준.pdf',p=await A.trpSaveAs(out,nm);if(!p)return;
+ if(pl.res){t.result=pl.res;t.fail=pl.res==='불합격'?pl.fl.join(', '):''}t.updated=now();save();render();trCmpRender();toast('저장했어요')}
