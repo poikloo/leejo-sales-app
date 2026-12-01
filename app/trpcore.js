@@ -3,16 +3,18 @@
 (function(G){
 const nz=s=>String(s||'').replace(/\s+/g,'');
 const T=s=>String(s||'').replace(/\s+/g,' ').trim();
+const SP=0.5;
+const join=its=>{let t='',pv=null;its.forEach(i=>{if(pv&&i.x-(pv.x+(pv.w||0))>=SP&&!/\s$/.test(t)&&!/^\s/.test(i.str)&&!(/[\d.]$/.test(t)&&/^[\d.]/.test(i.str)))t+=' ';t+=i.str;pv=i});return T(t)};
 // pdf.js 글자 조각 → 줄 (같은 y ±tol, x 순). 조각 사이 틈이 gap보다 크면 띄어쓰기
 function toLines(items,tol=2.5,gap=2.5){const L=[];
  items.filter(i=>i&&String(i.str||'').trim()).slice().sort((a,b)=>b.y-a.y||a.x-b.x).forEach(i=>{let l=L.find(x=>Math.abs(x.y-i.y)<=tol);if(!l){l={y:i.y,items:[]};L.push(l)}l.items.push(i)});
- L.forEach(l=>{l.items.sort((a,b)=>a.x-b.x);let t='',px=null;l.items.forEach(i=>{if(px!=null&&i.x-px>gap&&!/\s$/.test(t))t+=' ';t+=i.str;px=i.x+(i.w||0)});l.text=T(t);l.x0=l.items[0].x;const e=l.items[l.items.length-1];l.x1=e.x+(e.w||0);l.h=Math.max(...l.items.map(i=>i.h||8))});
+ L.forEach(l=>{l.items.sort((a,b)=>a.x-b.x);l.text=join(l.items);l.x0=l.items[0].x;const e=l.items[l.items.length-1];l.x1=e.x+(e.w||0);l.h=Math.max(...l.items.map(i=>i.h||8))});
  return L.sort((a,b)=>b.y-a.y)}
 // 줄 → 덩어리(틈 > g)
 function segs(l,g=8){const S=[];let c=null;l.items.forEach(i=>{if(c&&i.x-c.x1<=g){c.items.push(i);c.x1=Math.max(c.x1,i.x+(i.w||0))}else{c={x0:i.x,x1:i.x+(i.w||0),items:[i]};S.push(c)}});
- S.forEach(s=>{let t='',px=null;s.items.forEach(i=>{if(px!=null&&i.x-px>2.5&&!/\s$/.test(t))t+=' ';t+=i.str;px=i.x+(i.w||0)});s.text=T(t)});return S}
+ S.forEach(s=>{s.text=join(s.items)});return S}
 // 위치 범위 [a,b) 안의 글자만 이어 붙임
-const span=(l,a,b)=>{let t='',px=null;l.items.filter(i=>{const c=i.x+(i.w||0)/2;return c>=a&&c<b}).forEach(i=>{if(px!=null&&i.x-px>2.5&&!/\s$/.test(t))t+=' ';t+=i.str;px=i.x+(i.w||0)});return T(t)};
+const span=(l,a,b)=>join(l.items.filter(i=>{const c=i.x+(i.w||0)/2;return c>=a&&c<b}));
 const ymd=s=>{const m=String(s||'').match(/(\d{4})\s*[.\-/년]\s*(\d{1,2})\s*[.\-/월]\s*(\d{1,2})/);return m?`${m[1]}-${m[2].padStart(2,'0')}-${m[3].padStart(2,'0')}`:''};
 // "3 100" → "3,100" (천 단위가 띄어 찍힌 숫자)
 const val=s=>{s=T(s);return /^\d{1,3}( \d{3})+(\.\d+)?$/.test(s)?s.replace(/ /g,','):s};
@@ -35,19 +37,20 @@ function parseResults(pg,pi){const H=pg.h,L=toLines(pg.items).filter(l=>H-l.y>=5
    let sd=f(/^구분$/),sr=f(/^시험결과$/),ss=f(/^기준$/);
    if(!ss){const it=l.items.filter(i=>/기|준/.test(i.str));if(it.length)ss={x0:it[0].x,x1:it[it.length-1].x+(it[it.length-1].w||0)}}
    if(!sr){const it=l.items.filter(i=>/[시험결과]/.test(i.str)&&(!ss||i.x<ss.x0));if(it.length)sr={x0:it[0].x,x1:it[it.length-1].x+(it[it.length-1].w||0)}}
-   const sc=ss?(ss.x0+ss.x1)/2:511,rc=sr?(sr.x0+sr.x1)/2:351,dc=sd?(sd.x0+sd.x1)/2:151,cA=(dc+rc)/2,cB=sr&&ss?(sr.x1+ss.x0)/2:(rc+sc)/2,cR=Math.min(pg.w-20,sc+(sc-cB));
-   const meth=[...pend].reverse().find(x=>/^\(/.test(x.text)),hd=pend.filter(x=>x!==meth&&!/^주\)/.test(x.text)).slice(-2);
+   const sc=ss?(ss.x0+ss.x1)/2:511,rc=sr?(sr.x0+sr.x1)/2:351,dc=sd?(sd.x0+sd.x1)/2:151,cA=sd?Math.min((dc+rc)/2,dc+Math.max(60,dc-72)+6):(dc+rc)/2,cB=sr&&ss?(sr.x1+ss.x0)/2:(rc+sc)/2,cR=Math.min(pg.w-20,sc+(sc-cB));
+   const meth=[...pend].reverse().find(x=>/^\(/.test(x.text)&&!x.fn),hd=[];{let i=meth?pend.indexOf(meth):pend.length,below=meth||l;const lim=meth?18:30;
+    for(let j=i-1;j>=0&&hd.length<2;j--){const x=pend[j];if(x.fn||/^주\)/.test(nz(x.text))||x.y-below.y>lim)break;hd.unshift(x);below=x}}
    const title=hd.map(x=>x.text).join(' ');let item=title,unit='';const k=title.lastIndexOf(',');if(k>0){item=T(title.slice(0,k));unit=T(title.slice(k+1))}
    lastY=l.y;cur={page:pi,title,item,unit,method:meth?meth.text.replace(/^\(|\)$/g,''):'',hy:l.y,stdCx:sc,stdL:cB,stdR:cR,stdW:cR-cB,cA,cB,rows:[]};pend=[];return}
   if(cur){if(/^\(([A-Z])\)(\([A-Z]\))*$/.test(n)&&!span(l,0,cur.cA)){lastY=l.y;return}
-   if(/^주\)/.test(n)){end();pend.push(l);return}
+   if(/^주\)/.test(n)){end();l.fn=1;pend=[l];return}
    const sub=span(l,0,cur.cA),res=span(l,cur.cA,cur.cB),gap=lastY-l.y,nx=L.slice(li+1,li+3);
    // 다음 블록 제목(긴 제목이 시험결과 칸까지 걸침) · '시험결과 기록 완료' · 큰 줄 간격 → 표 끝
    const head=nx.some(isHdr)&&(/^\(/.test(nz(nx[0]&&nx[0].text))||isHdr(nx[0]||{text:''})||gap>Math.max(24,pitch*1.6));
    if(!res||head||/기록완료|이하여백|^-.*-$/.test(n)||(cur.rows.length&&gap>Math.max(30,pitch*2.2))){end();pend=[l];return}
    if(cur.rows.length&&!pitch)pitch=gap;
    cur.rows.push({y:l.y,h:l.h||8,sub,res:val(res),std:span(l,cur.cB,1e4)});lastY=l.y;return}
-  pend.push(l);if(pend.length>4)pend.shift()});
+  const pv=pend[pend.length-1];if(/^주\)/.test(n)||pv&&pv.fn&&pv.y-l.y<=14&&!/^\(/.test(n))l.fn=1;pend.push(l);if(pend.length>6)pend.shift()});
  end();return B}
 // pages: [{w,h,items:[{str,x,y,w,h}]}]
 function parse(pages){const chars=pages.reduce((a,p)=>a+p.items.reduce((b,i)=>b+nz(i.str).length,0),0);
