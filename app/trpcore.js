@@ -29,19 +29,60 @@ function parseCover(pg){const L=toLines(pg.items),m={},H=pg.h;let tblLow=null,bo
   if(/^(확인|작성자)/.test(n)&&l.y<(tblLow??H)&&(boxTop==null||l.y>boxTop))boxTop=l.y+(l.h||8)+8});
  m.tblLow=tblLow;m.boxTop=boxTop;m.text=L.map(l=>l.text).join('\n');return m}
 // 결과 쪽: 제목줄 · (시험방법) · [구분|시험결과|기준] 머리글 · (A) · 데이터 줄 · 주)
-const isHdr=l=>{const n=nz(l.text);return /구분/.test(n)&&/시험결과/.test(n)&&/기준$/.test(n)};
+// '기준' 칸이 없는 성적서(방염시험 등)는 [구분 | 시험결과]까지만 있음
+const isHdr=l=>{const n=nz(l.text);return /구분/.test(n)&&/시험결과/.test(n)&&/(기준|시험결과)$/.test(n)};
+// 시험결과 아래 2단 머리글: (1단) 잔염시간(s) | 탄화길이(cm) → (2단) 경사 | 위사 | 경사 | 위사
+const DIRX=/^(경사?|위사?|경방향|위방향|건|습|종방향|횡방향|MD|CD)$/i;
+const rightItems=(l,a)=>l.items.filter(i=>i.x+(i.w||0)/2>=a);
+const dirSegs=(l,a)=>{const it=rightItems(l,a);if(it.length<2)return null;const S=segs({items:it},8);return S.length>=2&&S.every(s=>DIRX.test(nz(s.text)))?S:null};
+const numOf=s=>{const m=String(s||'').replace(/,/g,'').match(/-?\d+(?:\.\d+)?/);return m?+m[0]:NaN};
+// 기준 칸 없는 블록 마무리: 2단 머리글이면 지표(잔염시간·탄화길이…)별 블록 + 칸마다 평균(없으면 가장 큰 값) 한 줄씩. 아니면 시험결과 오른쪽에 기준 자리를 잡음
+function finNo(c,pw){const rows=c.rows;
+ if(c.cols&&c.cols.length&&rows.length){const num=rows.filter(r=>r.cells&&r.cells.some(x=>!isNaN(numOf(x.v))));const avg=num.find(r=>/^평균/.test(nz(r.sub)));
+  const M=(c.mc||[]).map(s=>({c:(s.x0+s.x1)/2,text:s.text})),G=[];
+  c.cols.forEach((k,ci)=>{let mi=0;if(M.length)M.forEach((m,i)=>{if(Math.abs(m.c-k.xc)<Math.abs(M[mi].c-k.xc))mi=i});let g=G.find(x=>x.mi===mi);if(!g){g={mi,rows:[]};G.push(g)}
+   let r,v;if(avg){r=avg;v=avg.cells[ci].v}else{r=num.reduce((b,x)=>!b||numOf(x.cells[ci].v)>numOf(b.cells[ci].v)?x:b,null);v=r&&r.cells[ci].v}
+   if(!r||!v)return;g.rows.push({y:r.y,h:r.h,sub:k.text,res:val(v),std:'',sx:k.sx,sw:22,cx:Math.round(k.xc),mx:1})});
+  return G.filter(g=>g.rows.length).map(g=>{const mt=M.length?M[g.mi].text:'',mm=mt.match(/^(.*?)\s*\((.*)\)\s*$/),met=T(mm?mm[1]:mt),unit=mm?T(mm[2]):'',ti=String(c.title||'').replace(/,.*$/,'').trim();
+   const sx=g.rows.reduce((a,r)=>a+r.sx,0)/g.rows.length;
+   return {...c,item:met?T(ti+' '+met):c.item,metric:met,unit:unit||c.unit,mx:true,stdCx:sx,stdW:22,stdL:sx-11,stdR:sx+11,rows:g.rows}})}
+ // 일반: 시험결과 칸 글자 바로 오른쪽(없으면 쪽 오른쪽)에 기준 기입
+ const re=Math.max(0,...rows.map(r=>r.rx||0));const cx=Math.min(pw-38,(re||pw-110)+26);
+ return [{...c,stdCx:cx,stdL:cx-14,stdR:cx+14,stdW:28}]}
 function parseResults(pg,pi){const H=pg.h,L=toLines(pg.items).filter(l=>H-l.y>=55&&H-l.y<=775),B=[];let pend=[],cur=null,lastY=0,pitch=0;
- const end=()=>{if(cur){B.push(cur);cur=null}};
+ const end=()=>{if(cur){if(cur.nostd)B.push(...finNo(cur,pg.w));else B.push(cur);cur=null}};
  L.forEach((l,li)=>{const n=nz(l.text);
   if(isHdr(l)){end();const S=segs(l),f=re=>S.find(s=>re.test(nz(s.text)));
    let sd=f(/^구분$/),sr=f(/^시험결과$/),ss=f(/^기준$/);
    if(!ss){const it=l.items.filter(i=>/기|준/.test(i.str));if(it.length)ss={x0:it[0].x,x1:it[it.length-1].x+(it[it.length-1].w||0)}}
    if(!sr){const it=l.items.filter(i=>/[시험결과]/.test(i.str)&&(!ss||i.x<ss.x0));if(it.length)sr={x0:it[0].x,x1:it[it.length-1].x+(it[it.length-1].w||0)}}
-   const sc=ss?(ss.x0+ss.x1)/2:511,rc=sr?(sr.x0+sr.x1)/2:351,dc=sd?(sd.x0+sd.x1)/2:151,cA=sd?Math.min((dc+rc)/2,dc+Math.max(60,dc-72)+6):(dc+rc)/2,cB=sr&&ss?(sr.x1+ss.x0)/2:(rc+sc)/2,cR=Math.min(pg.w-20,sc+(sc-cB));
+   const nostd=!ss;
+   const sc=ss?(ss.x0+ss.x1)/2:511,rc=sr?(sr.x0+sr.x1)/2:351,dc=sd?(sd.x0+sd.x1)/2:151,cA=sd?Math.min((dc+rc)/2,dc+Math.max(60,dc-72)+6):(dc+rc)/2,cB=nostd?1e4:sr&&ss?(sr.x1+ss.x0)/2:(rc+sc)/2,cR=Math.min(pg.w-20,sc+(sc-cB));
    const meth=[...pend].reverse().find(x=>/^\(/.test(x.text)&&!x.fn),hd=[];{let i=meth?pend.indexOf(meth):pend.length,below=meth||l;const lim=meth?18:30;
     for(let j=i-1;j>=0&&hd.length<2;j--){const x=pend[j];if(x.fn||/^주\)/.test(nz(x.text))||x.y-below.y>lim)break;hd.unshift(x);below=x}}
    const title=hd.map(x=>x.text).join(' ');let item=title,unit='';const k=title.lastIndexOf(',');if(k>0){item=T(title.slice(0,k));unit=T(title.slice(k+1))}
-   lastY=l.y;cur={page:pi,title,item,unit,method:meth?meth.text.replace(/^\(|\)$/g,''):'',hy:l.y,stdCx:sc,stdL:cB,stdR:cR,stdW:cR-cB,cA,cB,rows:[]};pend=[];return}
+   lastY=l.y;cur={page:pi,title,item,unit,method:meth?meth.text.replace(/^\(|\)$/g,''):'',hy:l.y,stdCx:sc,stdL:cB,stdR:cR,stdW:cR-cB,cA,cB,rows:[],nostd};pend=[];return}
+  if(cur&&cur.nostd){
+   if(/^\([A-Z]\)(\([A-Z]\))*$/.test(n)){lastY=l.y;return}
+   if(/^주\)/.test(n)){end();l.fn=1;pend=[l];return}
+   const gap=lastY-l.y,nx=L.slice(li+1,li+3),head=nx.some(isHdr)&&(/^\(/.test(nz(nx[0]&&nx[0].text))||isHdr(nx[0]||{text:''})||gap>Math.max(24,pitch*1.6));
+   if(head||/기록완료|이하여백|^-.*-$/.test(n)||(cur.rows.length&&gap>Math.max(30,pitch*2.2))){end();pend=[l];return}
+   const rt=rightItems(l,cur.cA);
+   if(!rt.length){if(cur.rows.length){end();pend=[l];return}lastY=l.y;return}// 맨 왼쪽 '시험결과' 같은 소제목 줄은 건너뜀
+   const ds=!cur.cols&&!cur.rows.length&&dirSegs(l,cur.cA);
+   if(ds){const xs=ds.map(s=>(s.x0+s.x1)/2),pw2=xs.length>1?(xs[xs.length-1]-xs[0])/(xs.length-1):60;
+    cur.cols=ds.map((s,i)=>{const xc=xs[i],lo=i?(xs[i-1]+xc)/2:xc-pw2/2,hi=i<xs.length-1?(xc+xs[i+1])/2:xc+pw2/2;return {xc,lo,hi,text:T(s.text),sx:0}});
+    cur.mc=cur.mcand?segs({items:rightItems(cur.mcand,cur.cA)},8):null;lastY=l.y;return}
+   if(!cur.cols&&!cur.rows.length&&!rt.some(i=>/\d/.test(i.str))){cur.mcand=l;lastY=l.y;return}// 지표 머리글(잔염시간(s) …)
+   const sub=cur.cols?span(l,0,cur.cols[0].lo):span(l,0,cur.cA);
+   if(cur.cols){const cells=cur.cols.map(k=>{const it=l.items.filter(i=>{const c=i.x+(i.w||0)/2;return c>=k.lo&&c<k.hi});return {v:join(it),x1:it.length?Math.max(...it.map(i=>i.x+(i.w||0))):0}});
+    if(!cells.some(x=>x.v)){lastY=l.y;return}
+    cur.cols.forEach((k,ci)=>{const lim=k.hi-6;k.sx=Math.max(k.sx||0,Math.min(cells[ci].x1+14,lim))||k.sx});
+    if(cur.rows.length&&!pitch)pitch=lastY-l.y;
+    cur.rows.push({y:l.y,h:l.h||8,sub,res:'',std:'',cells});lastY=l.y;return}
+   const res=span(l,cur.cA,1e4);if(!res){lastY=l.y;return}
+   const rx=Math.max(...rt.map(i=>i.x+(i.w||0)));if(cur.rows.length&&!pitch)pitch=lastY-l.y;
+   cur.rows.push({y:l.y,h:l.h||8,sub,res:val(res),std:'',rx});lastY=l.y;return}
   if(cur){if(/^\(([A-Z])\)(\([A-Z]\))*$/.test(n)&&!span(l,0,cur.cA)){lastY=l.y;return}
    if(/^주\)/.test(n)){end();l.fn=1;pend=[l];return}
    const sub=span(l,0,cur.cA),res=span(l,cur.cA,cur.cB),gap=lastY-l.y,nx=L.slice(li+1,li+3);
@@ -53,10 +94,14 @@ function parseResults(pg,pi){const H=pg.h,L=toLines(pg.items).filter(l=>H-l.y>=5
   const pv=pend[pend.length-1];if(/^주\)/.test(n)||pv&&pv.fn&&pv.y-l.y<=14&&!/^\(/.test(n))l.fn=1;pend.push(l);if(pend.length>6)pend.shift()});
  end();return B}
 // pages: [{w,h,items:[{str,x,y,w,h}]}]
-function parse(pages){const chars=pages.reduce((a,p)=>a+p.items.reduce((b,i)=>b+nz(i.str).length,0),0);
- if(chars<20)return {scanned:true,pages:pages.map(p=>({w:p.w,h:p.h})),blocks:[],cover:{}};
+// scanned: 글자층이 없는 이미지 PDF (표지만 글자가 있고 시험결과 쪽은 그림인 경우 포함)  ·  unrecognized: 글자는 있는데 시험결과 표 모양을 못 알아봄
+function parse(pages){const chars=pages.reduce((a,p)=>a+p.items.reduce((b,i)=>b+nz(i.str).length,0),0),pgs=pages.map(p=>({w:p.w,h:p.h}));
+ if(chars<20)return {scanned:true,pages:pgs,blocks:[],cover:{}};
  const cover=parseCover(pages[0]),blocks=[];pages.forEach((p,i)=>{blocks.push(...parseResults(p,i))});
- return {scanned:false,pages:pages.map(p=>({w:p.w,h:p.h})),cover,blocks}}
+ // 2쪽 이후 본문(머리·바닥글 제외) 글자가 거의 없으면 스캔 이미지
+ const body=pages.slice(1).reduce((a,p)=>a+p.items.filter(i=>p.h-i.y>=55&&p.h-i.y<=775).reduce((b,i)=>b+nz(i.str).length,0),0);
+ if(!blocks.length&&pages.length>1&&body<5)return {scanned:true,pages:pgs,blocks:[],cover};
+ return {scanned:false,unrecognized:!blocks.length,pages:pgs,cover,blocks}}
 // pdf.js 문서 → pages
 async function readPdf(pdfjs,bytes,opt){const doc=await pdfjs.getDocument({...(opt||{}),data:bytes}).promise,P=[];
  for(let n=1;n<=doc.numPages;n++){const p=await doc.getPage(n),vp=p.getViewport({scale:1}),[x0,y0,x1,y1]=p.view,tc=await p.getTextContent();
@@ -66,14 +111,17 @@ async function readPdf(pdfjs,bytes,opt){const doc=await pdfjs.getDocument({...(o
 // 시험방법 번호: KS K 0514 → 0514, KS K ISO 105 C10 → C10, KS K ISO 13937-1 → 13937
 function mkeys(s){s=nz(s).toUpperCase();const o=new Set();let m;const re=/(?:KS[A-Z]?|ISO|AATCC|ASTM)(?:ISO)?(105)?([A-Z]\d{2}|\d{2,5})/g;
  while((m=re.exec(s)))o.add(m[1]&&/^[A-Z]/.test(m[2])?m[2]:m[1]?'105':m[2]);return o}
-const KW=[['질량','중량','무게'],['밀도'],['조직'],['인장'],['인열'],['파열'],['일광','내광'],['세탁견뢰'],['땀'],['마찰'],['승화'],['드라이','드라이클리닝'],['내수','정수압'],['발수','습윤저항','스프레이'],['ph'],['혼용'],['수축','치수변화'],['통기'],['두께'],['폭'],['포름알데'],['신도','신장']];
+const KW=[['질량','중량','무게'],['밀도'],['조직'],['인장'],['인열'],['파열'],['일광','내광'],['세탁견뢰'],['땀'],['마찰'],['승화'],['드라이','드라이클리닝'],['내수','정수압'],['발수','습윤저항','스프레이'],['ph'],['혼용'],['수축','치수변화'],['통기'],['두께'],['폭'],['포름알데'],['신도','신장'],['난연','방염'],['잔염'],['탄화']];
+const KW_FLAME=22,KW_MET=23;// 22 난연/방염 · 23 잔염 · 24 탄화
 const kws=s=>{s=nz(s).toLowerCase().replace(/\(.*?\)/g,'');const o=new Set();KW.forEach((g,i)=>{if(g.some(w=>s.includes(w.toLowerCase())))o.add(i)});if(s.includes('세탁')&&!s.includes('견뢰')&&!s.includes('치수')&&!s.includes('수축'))o.add(7);return o};
 // 구분 키: 경사/경사방향/경 → 경, 위사 → 위, 건/습, 변퇴색 → 변퇴, (오염) 면 → 오염면
-const dk=s=>{s=nz(s).replace(/[()]/g,'').replace(/방향$/,'');if(!s||s==='-')return '';if(/^(경사?|warp|md|종)/i.test(s))return '경';if(/^(위사?|weft|cd|횡)/i.test(s))return '위';if(/^건/.test(s))return '건';if(/^습/.test(s))return '습';if(/^변퇴/.test(s))return '변퇴';if(/^오염/.test(s))return '오염'+s.replace(/^오염/,'');return s};
+const dk=s=>{s=nz(s).replace(/[()]/g,'').replace(/방향$/,'');if(!s||s==='-')return '';if(/^(경사?|warp|md|종)/i.test(s))return '경';if(/^(위사?|weft|cd|횡)/i.test(s))return '위';if(/^건/.test(s))return '건';if(/^습/.test(s))return '습';if(/^변퇴/.test(s))return '변퇴';if(/^오염/.test(s))return '오염'+s.replace(/^오염/,'');if(/경사|경방향|\bwarp\b/i.test(s)&&!/위사|위방향/.test(s))return '경';if(/위사|위방향|\bweft\b/i.test(s)&&!/경사|경방향/.test(s))return '위';return s};
 const PK={경:'경',위:'위',건:'건',습:'습'};
 // 블록 ↔ 원단 시험항목. fast: [{key,std,kind:'일광'|'세탁 변퇴'...}] (무늬·색상 탭 염색견뢰도)
-function matchRows(b,rows){const bk=mkeys(b.method),bw=kws(b.item||b.title);let best=[],bs=0;
- rows.forEach(r=>{const rk=mkeys(r.method),rw=kws(r.item);let s=0;if([...bw].some(x=>rw.has(x)))s+=2;if(bk.size&&[...rk].some(x=>bk.has(x)))s+=1;if(nz(r.item)&&nz(b.item).includes(nz(r.item).replace(/\(.*?\)/g,'')))s+=1;
+function matchRows(b,rows){const bk=mkeys(b.method),bw=kws(b.item||b.title);let best=[],bs=0;const bm=[...bw].filter(x=>x>=KW_MET);
+ rows.forEach(r=>{const rk=mkeys(r.method),rw=kws(r.item);kws(r.div).forEach(x=>{if(x>=KW_FLAME)rw.add(x)});let s=0;if([...bw].some(x=>rw.has(x)))s+=2;
+  // 방염시험의 잔염시간 ↔ 난연성 — 잔염시간 · 탄화길이 ↔ 탄화거리 (지표가 서로 다르면 연결 안 함)
+  const rm=[...rw].filter(x=>x>=KW_MET);if(bm.length&&rm.length){if(bm.some(x=>rm.includes(x)))s+=2;else return}if(bk.size&&[...rk].some(x=>bk.has(x)))s+=1;if(nz(r.item)&&nz(b.item).includes(nz(r.item).replace(/\(.*?\)/g,'')))s+=1;
   if(s>=2){if(s>bs){bs=s;best=[r]}else if(s===bs)best.push(r)}});return best}
 // 블록의 각 줄에 {key 결과 저장 키, std 기준, part}
 function assign(b,rows,parts,fast){const R=matchRows(b,rows),out=b.rows.map(()=>null);
