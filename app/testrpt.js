@@ -14,8 +14,8 @@ const trBadge=r=>{const c=trRes(r);return r?`<span class="trb ${c}">${esc(r)}</s
 const trYear=x=>(x.recv||x.done||'').slice(0,4);
 function trOpts(id,all,vals){const el=$(id),cur=el.value;el.innerHTML=`<option value="">${all}</option>`+vals.map(v=>`<option value="${esc(v)}">${esc(v)}</option>`).join('');el.value=vals.includes(cur)?cur:''}
 function renderTr(){
- document.querySelectorAll('#p_testrpt .tab').forEach(e=>e.classList.toggle('on',e.dataset.t===trTab));$('trlw').style.display=trTab==='list'?'':'none';$('tr_fee').style.display=trTab==='fee'?'':'none';
- if(trTab==='fee'){tfRender();return}
+ document.querySelectorAll('#p_testrpt .tab').forEach(e=>e.classList.toggle('on',e.dataset.t===trTab));$('trlw').style.display=trTab==='list'?'':'none';$('tr_fee').style.display=trTab==='fee'?'':'none';if($('tr_qs'))$('tr_qs').style.display=trTab==='qs'?'':'none';
+ if(trTab==='fee'){tfRender();return}if(trTab==='qs'){tqRender();return}
  const uniq=a=>[...new Set(a.filter(Boolean))];
  trOpts('trlab','전체 시험기관',uniq(trs.map(x=>x.lab)).sort((a,b)=>a.localeCompare(b,'ko')));
  trOpts('trres','전체 결과',uniq(trs.map(x=>x.result)).sort((a,b)=>trRes(a).localeCompare(trRes(b))||a.localeCompare(b,'ko')));
