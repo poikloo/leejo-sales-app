@@ -41,7 +41,7 @@ table.qst tr.r{cursor:pointer}table.qst tr.r:hover td{background:#f7f9fc}table.q
 .qsir{max-height:62vh;overflow:auto}
 .qsfile{cursor:pointer;margin-left:0}.qsmemo{font-size:12px;margin-top:6px;white-space:pre-wrap;color:#333}.qsapx{margin-bottom:12px}.qsapx b{display:block;font-size:12px;margin-bottom:4px}.qsapxt{font-size:12px;background:#f7f9fc;padding:8px;border-radius:6px;white-space:pre-wrap;margin:4px 0 0}
 .qsempty{background:#fff;border-radius:10px;padding:50px 20px;text-align:center;color:#777;box-shadow:0 1px 3px #0001}
-#p_testrpt.cmpon{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(420px,46%);gap:14px;align-items:start}#p_testrpt:not(.on){display:none!important}
+#p_testrpt.cmpon #trlw{display:grid;grid-template-columns:minmax(0,1fr) minmax(420px,46%);gap:14px;align-items:start}#p_testrpt:not(.on){display:none!important}
 #trcmp{display:none;position:sticky;top:0;max-height:calc(100vh - 110px);overflow:auto}#p_testrpt.cmpon #trcmp{display:block}
 #trcmp .hd{display:flex;align-items:center;gap:8px;margin-bottom:6px}#trcmp .hd b{font-size:15px;flex:1}
 .cmpsum{border-radius:6px;padding:8px 10px;margin:8px 0;font-weight:bold;font-size:12px;background:#eef2f6}.cmpsum.ng{background:#fdecea;color:#c0392b}.cmpsum.ok{background:#e6f4ea;color:#1e7e34}

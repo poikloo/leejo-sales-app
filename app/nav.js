@@ -12,10 +12,10 @@
   if(p==='stmt')o.st=typeof stEd!=='undefined'&&stEd?stEd.id:null;
   if(p==='outwork')o.ow=typeof owEd!=='undefined'&&owEd?(owEd.id||'new'):null;
   if(p==='settings')o.set=typeof setSec!=='undefined'?setSec:'';
-  if(p==='testrpt')o.tc=typeof trCmpId!=='undefined'&&trCmpId||'';
+  if(p==='testrpt'){o.tc=typeof trCmpId!=='undefined'&&trCmpId||'';o.tt=typeof trTab!=='undefined'?trTab:'list'}
   return o};
  // 기록을 나누는 기준: TEST REPORT 기준 비교는 열림/닫힘만 (다른 성적서를 눌러 바꾸는 것은 같은 화면)
- const sigOf=o=>JSON.stringify([o.page,o.pv,o.bl,o.st,o.ow,o.set,o.tc?1:0]);
+ const sigOf=o=>JSON.stringify([o.page,o.pv,o.bl,o.st,o.ow,o.set,o.tc?1:0,o.tt]);
  const snap=()=>{const o=st();o.sig=sigOf(o);const c=C();o.top=c?c.scrollTop:0;return o};
  // '◀ 목록'(data-back)으로 닫은 것은 '뒤로'라서 기록하지 않음 (기록의 직전 화면과 같으면 그 기록을 씀) → Esc를 다시 눌러도 상세로 되돌아가지 않음
  function check(){T=0;if(busy){bk=false;return} // Esc 처리 중에 눌린 '◀ 목록'은 navBack이 정리 — 표시를 남기면 다음 이동이 '뒤로'로 잘못 처리돼 기록이 빠짐
@@ -35,7 +35,7 @@
   if(t.page==='stmt'&&typeof stEd!=='undefined'){if(t.st){if(!(stEd&&stEd.id===t.st)){const s=stmts.find(x=>x.id===t.st);if(s){stEd=JSON.parse(JSON.stringify(s));if(!stEd.lots.length)stEd.lots.push(emptyLot())}else if(!stEd||!edDirty(stEd))stEd=null}}else if(stEd&&!edDirty(stEd))stEd=null}
   if(t.page==='outwork'&&typeof owEd!=='undefined'){if(t.ow){if(!(owEd&&(owEd.id||'new')===t.ow)){const r=owReqs.find(x=>x.id===t.ow);if(r)owEd=JSON.parse(JSON.stringify(r));else if(!owEd||!edDirty(owEd))owEd=null}}else if(owEd&&!edDirty(owEd))owEd=null}
   if(t.page==='settings'&&typeof setSec!=='undefined')setSec=t.set||'';
-  if(t.page==='testrpt'&&typeof trCmpId!=='undefined'){trCmpId=t.tc&&trs.some(x=>x.id===t.tc)?t.tc:'';if(typeof trCmpRender==='function')trCmpRender()}
+  if(t.page==='testrpt'&&typeof trCmpId!=='undefined'){if(typeof trTab!=='undefined')trTab=t.tt||'list';trCmpId=t.tc&&trs.some(x=>x.id===t.tc)?t.tc:'';if(typeof trCmpRender==='function')trCmpRender()}
   if(page===t.page)render();else go(t.page);
   if(t.page==='stmt'&&typeof renderEditor==='function'&&stEd)renderEditor();
   const c=C(),y=t.top||0;if(c){c.scrollTop=y;requestAnimationFrame(()=>requestAnimationFrame(()=>{c.scrollTop=y;if(window.stickyUpdate)stickyUpdate();if(cur)cur.top=c.scrollTop}))}

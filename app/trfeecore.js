@@ -52,9 +52,11 @@ function parse(pages){const chars=pages.reduce((a,p)=>a+p.items.reduce((b,i)=>b+
 const itemName=s=>T(String(s||'').replace(/\s*\([^)]*(법|방식|시험)[^)]*\)/g,''));
 function itemsText(names){const u=[];(names||[]).forEach(n=>{n=itemName(n);if(n&&!u.includes(n))u.push(n)});return u.length>=8?`전체테스트 - ${u.length}개 항목\n${u.join(', ')}`:u.join(', ')}
 const sheetName=(to,now)=>{const m=String(to||'').match(/^(\d{4})-(\d{2})/);if(m)return `${m[1]}.${m[2]}`;const d=now||new Date();return `${d.getFullYear()}.${String(d.getMonth()+1).padStart(2,'0')}`};
+// 'YYYY.MM' → 그 달 1일~말일
+const monthRange=m=>{const x=String(m||'').match(/^(\d{4})\.(\d{2})$/);if(!x)return {from:'',to:''};const last=new Date(+x[1],+x[2],0).getDate();return {from:`${x[1]}-${x[2]}-01`,to:`${x[1]}-${x[2]}-${String(last).padStart(2,'0')}`}};
 const title=(lab,from,to)=>`${lab?T(lab)+' ':''}시험분석료 ( ${from||''} ~ ${to||''} )`;
 // 엑셀 행 높이: 칸 넓이 대비 줄 수(한글 2, 그 밖 1.1) × 32pt, 최소 50
 const XW=[62,38,107,20,29,81];
 function rowHeight(vals,widths=XW,font=20){let n=1;vals.forEach((v,i)=>{const cap=Math.max(1,(widths[i]||10)*11/font*1.0);let c=0;String(v??'').split('\n').forEach(s=>{let u=0;for(const ch of s)u+=/[\u1100-\u11ff\u3130-\u318f\uac00-\ud7af\u4e00-\u9fff]/.test(ch)?2:1.1;c+=Math.max(1,Math.ceil(u/cap))});n=Math.max(n,c)});return Math.max(50,Math.round(n*32+14))}
-const api={itemName,explode,lines,parse,head,noKey,fmtNo,itemsText,sheetName,title,rowHeight,labOf,XW,COLS,XB};
+const api={itemName,explode,lines,parse,head,noKey,fmtNo,itemsText,sheetName,monthRange,title,rowHeight,labOf,XW,COLS,XB};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;G.TRFEE=api})(typeof window!=='undefined'?window:globalThis);

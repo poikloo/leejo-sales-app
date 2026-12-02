@@ -63,6 +63,7 @@ contextBridge.exposeInMainWorld('api',{
   trpStamp:(b,p,o)=>ipcRenderer.invoke('trpStamp',b,p,o),
   trpSaveAs:(b,n)=>ipcRenderer.invoke('trpSaveAs',b,n),
   trfeePick:()=>ipcRenderer.invoke('trfeePick'),
+  trfeeXlsxRead:()=>ipcRenderer.invoke('trfeeXlsxRead'),
   trfeeXlsxNew:(d,n)=>ipcRenderer.invoke('trfeeXlsxNew',d,n),
   trfeeBookPick:()=>ipcRenderer.invoke('trfeeBookPick'),
   trfeeAppend:(f,d,r)=>ipcRenderer.invoke('trfeeAppend',f,d,r),

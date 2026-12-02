@@ -1,6 +1,6 @@
 // ===== TEST REPORT (시험성적서 목록) =====
 // 행: {id,name 품명(의뢰명),lab 시험기관,no 접수번호,recv 접수일,done 완료일,result 결과,fail 불합격 항목,memo 비고,imp 엑셀에서 가져온 행,updated}
-let trs=[],trSortK='recv:-1',trFees=[];// trFees: 시험분석료 정리 (trfee.js)
+let trs=[],trSortK='recv:-1',trFees=[],trTab='list';// trFees: 시험분석료 정리 (trfee.js)
 const TR_F=[['name','품명 (의뢰명)'],['lab','시험기관'],['no','접수번호'],['recv','접수일'],['done','완료일'],['result','결과'],['fail','불합격 항목'],['memo','비고']];
 const trDate=v=>{v=String(v||'').trim();let m=v.match(/^(\d{4})[-./년\s]+(\d{1,2})[-./월\s]+(\d{1,2})/);if(m)return `${m[1]}-${m[2].padStart(2,'0')}-${m[3].padStart(2,'0')}`;
  m=v.match(/^(\d{2})[-./](\d{1,2})[-./](\d{1,2})$/);if(m)return `20${m[1]}-${m[2].padStart(2,'0')}-${m[3].padStart(2,'0')}`;
@@ -14,6 +14,8 @@ const trBadge=r=>{const c=trRes(r);return r?`<span class="trb ${c}">${esc(r)}</s
 const trYear=x=>(x.recv||x.done||'').slice(0,4);
 function trOpts(id,all,vals){const el=$(id),cur=el.value;el.innerHTML=`<option value="">${all}</option>`+vals.map(v=>`<option value="${esc(v)}">${esc(v)}</option>`).join('');el.value=vals.includes(cur)?cur:''}
 function renderTr(){
+ document.querySelectorAll('#p_testrpt .tab').forEach(e=>e.classList.toggle('on',e.dataset.t===trTab));$('trlw').style.display=trTab==='list'?'':'none';$('tr_fee').style.display=trTab==='fee'?'':'none';
+ if(trTab==='fee'){tfRender();return}
  const uniq=a=>[...new Set(a.filter(Boolean))];
  trOpts('trlab','전체 시험기관',uniq(trs.map(x=>x.lab)).sort((a,b)=>a.localeCompare(b,'ko')));
  trOpts('trres','전체 결과',uniq(trs.map(x=>x.result)).sort((a,b)=>trRes(a).localeCompare(trRes(b))||a.localeCompare(b,'ko')));

@@ -246,8 +246,11 @@ ipcMain.handle('attRead',(e,k,rel)=>{try{const a=attAbs(k,rel);return fs.existsS
 ipcMain.handle('trpPick',async(e)=>{const r=process.env.IJO_SHOT&&process.env.IJO_TRP?{filePaths:[process.env.IJO_TRP]}:await dialog.showOpenDialog(dlgParent(e),{filters:[{name:'PDF',extensions:['pdf']}],properties:['openFile']});
   const f=!r.canceled&&r.filePaths[0];if(!f||!/\.pdf$/i.test(f)||!fs.statSync(f).isFile())return null;return {path:f,name:path.basename(f),b64:fs.readFileSync(f).toString('base64')}});
 // 시험분석료 정리: 청구내역서 PDF 고르기 · 총무팀 엑셀(새 파일 / 기존 파일에 시트 추가)
-ipcMain.handle('trfeePick',async(e)=>{const r=process.env.IJO_SHOT&&process.env.IJO_TRFEE?{filePaths:[process.env.IJO_TRFEE]}:await dialog.showOpenDialog(dlgParent(e),{filters:[{name:'PDF',extensions:['pdf']}],properties:['openFile']});
-  const f=!r.canceled&&r.filePaths[0];if(!f||!/\.pdf$/i.test(f)||!fs.statSync(f).isFile())return null;return {name:path.basename(f),b64:fs.readFileSync(f).toString('base64')}});
+ipcMain.handle('trfeePick',async(e)=>{const r=process.env.IJO_SHOT&&process.env.IJO_TRFEE?{filePaths:process.env.IJO_TRFEE.split('|')}:await dialog.showOpenDialog(dlgParent(e),{filters:[{name:'PDF',extensions:['pdf']}],properties:['openFile','multiSelections']});
+  if(r.canceled)return null;return (r.filePaths||[]).filter(f=>/\.pdf$/i.test(f)&&fs.statSync(f).isFile()).slice(0,60).map(f=>({name:path.basename(f),b64:fs.readFileSync(f).toString('base64')}))});
+ipcMain.handle('trfeeXlsxRead',async(e)=>{const r=process.env.IJO_SHOT&&process.env.IJO_TRFEE_IMPORT?{filePaths:[process.env.IJO_TRFEE_IMPORT]}:await dialog.showOpenDialog(dlgParent(e),{filters:[{name:'Excel',extensions:['xlsx']}],properties:['openFile']});
+  const f=!r.canceled&&r.filePaths[0];if(!f||!/\.xlsx$/i.test(f)||!fs.statSync(f).isFile())return null;
+  try{return {name:path.basename(f),months:await require('./trfeexlsx.js').readBook(f)}}catch(err){return {error:trfeeBusy(err)}}});
 const trfeeBusy=err=>/EBUSY|EPERM|EACCES/.test(String(err&&err.code||err))?'엑셀에서 파일을 닫고 다시 해 주세요.':String(err&&err.message||err);
 ipcMain.handle('trfeeXlsxNew',async(e,d,name)=>{name=path.basename(String(name||'시험분석료.xlsx')).replace(/[\\/:*?"<>|\x00-\x1f]/g,'_');
   const r=process.env.IJO_SHOT&&process.env.IJO_SAVEAS?{filePath:process.env.IJO_SAVEAS}:await dialog.showSaveDialog(dlgParent(e),{defaultPath:path.join(app.getPath('documents'),name),filters:[{name:'Excel',extensions:['xlsx']}]});
