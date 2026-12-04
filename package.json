@@ -1,7 +1,7 @@
 {
   "name": "ijo-sales",
   "productName": "LEEJO 영업관리",
-  "version": "1.13.0",
+  "version": "1.13.1",
   "description": "LEEJO 영업관리",
   "author": "LEEJO Chris",
   "main": "main.js",
