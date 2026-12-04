@@ -6,7 +6,7 @@ const {app,ipcMain,shell}=require('electron');
 const fs=require('fs'),path=require('path'),crypto=require('crypto');
 const ROOT=()=>path.join(app.getPath('userData'),'requests');
 const D={inbox:()=>path.join(ROOT(),'inbox'),done:()=>path.join(ROOT(),'done'),rejected:()=>path.join(ROOT(),'rejected'),error:()=>path.join(ROOT(),'error')};
-const TYPES=['production.addOrder','production.updateOrder','production.addShipment','production.setDone','statement.createFromOrder','sales.addRow','price.addRow','production.attachFile','testReport.attachFile','testReport.setResults','quality.addItem','quality.updateItem','quality.attachFile','bill.split','bill.create','bill.moveLines','bill.merge','bill.update','bill.addLine','bill.updateLine','bill.removeLine','bill.remove','bill.excludeLines','contact.attachImage','contact.add','contact.addContact','contact.update','contact.updateContact'];
+const TYPES=['production.addOrder','production.updateOrder','production.addShipment','production.setDone','statement.createFromOrder','sales.addRow','price.addRow','production.attachFile','testReport.attachFile','testReport.setResults','quality.addItem','quality.updateItem','quality.attachFile','bill.split','bill.create','bill.moveLines','bill.merge','bill.update','bill.addLine','bill.updateLine','bill.removeLine','bill.remove','bill.excludeLines','contact.attachImage','contact.add','contact.addContact','contact.update','contact.updateContact','receivable.add','receivable.addPay'];
 const MAX_SIZE=2*1024*1024,SETTLE_MS=1500,POLL_MS=5000;
 function ensure(){for(const k in D)fs.mkdirSync(D[k](),{recursive:true})}
 const isReqFile=n=>/\.json$/i.test(n)&&!/\.result\.json$/i.test(n)&&!/^[.~]/.test(n);
@@ -72,7 +72,7 @@ function scan(){ensure();const pending=[],errors=[];let waiting=0;let names=[];t
 const SNAP_README=`LEEJO 영업관리 — 조회용 스냅샷 (읽기 전용)
 =========================================
 snapshot.json 은 앱이 시작할 때와 저장할 때마다(약 2초 뒤) 자동으로 다시 만드는 '조회용' 파일입니다.
-Grok Bot(업무 요청)이 단가·매출·생산·거래명세서·TEST REPORT·거래처 정보를 찾아볼 때 읽습니다.
+Grok Bot(업무 요청)이 단가·매출·생산·거래명세서·TEST REPORT·거래처·청구서·미수금 정보를 찾아볼 때 읽습니다.
 
 - 이 파일을 고쳐도 앱 데이터는 바뀌지 않습니다. 변경은 requests\\inbox 에 요청 파일을 넣고 앱의 [요청함]에서 적용하세요.
 - 형식(스키마)은 docs/REQUESTS.md 의 'Lookup snapshot' 절을 보세요. 최상위 schema 값이 형식 버전입니다.

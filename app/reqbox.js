@@ -154,9 +154,9 @@ function rqRun(P){const req=P.req,ctx={stmtIds:[],attach:[],ctPend:{},lastShip:{
   rqExtra(a,['type','comment',...(RQ_KEYS[a.type]||[])],'동작',it);try{RQ_H[a.type](a,it,ctx,req,P)}catch(e){it.errors.push('처리 중 오류: '+(e&&e.message||e))}return it});
  return {top,items,ctx,nerr:top.length+items.reduce((s,x)=>s+x.errors.length,0)}}
 const rqClone=v=>JSON.parse(JSON.stringify(v));
-function rqSnap(){return {orders,stmts,sales,prices,qualities,trs,bills,contacts,stEd}}
-function rqWork(){orders=rqClone(orders);stmts=rqClone(stmts);sales=rqClone(sales);prices=rqClone(prices);qualities=rqClone(qualities);trs=rqClone(trs);bills=rqClone(bills);contacts=rqClone(contacts)}
-function rqRestore(s){orders=s.orders;stmts=s.stmts;sales=s.sales;prices=s.prices;qualities=s.qualities;trs=s.trs;bills=s.bills;contacts=s.contacts;stEd=s.stEd}
+function rqSnap(){return {orders,stmts,sales,prices,qualities,trs,bills,contacts,receivables,stEd}}
+function rqWork(){orders=rqClone(orders);stmts=rqClone(stmts);sales=rqClone(sales);prices=rqClone(prices);qualities=rqClone(qualities);trs=rqClone(trs);bills=rqClone(bills);contacts=rqClone(contacts);receivables=rqClone(receivables)}
+function rqRestore(s){orders=s.orders;stmts=s.stmts;sales=s.sales;prices=s.prices;qualities=s.qualities;trs=s.trs;bills=s.bills;contacts=s.contacts;receivables=s.receivables;stEd=s.stEd}
 function rqPreview(P){const s=rqSnap();try{rqWork();return rqRun(P)}finally{rqRestore(s)}}
 const rqSummary=(P,R)=>R.items.map(it=>`· ${it.title}: ${it.summary}${(it.alerts||[]).length?' [청구완료 청구서 수정]':''}`).join('\n');
 // ---- 카드에서 고치기: 원래 요청은 그대로 두고, 고친 actions 사본(rqEdits[file])으로 미리보기·적용 ----
@@ -196,7 +196,9 @@ function rqForm(P,i,a){const f=P.file,id=k=>`rqe_${rqPend.indexOf(P)}_${i}_${k.r
   const ks=K.filter(k=>a.row&&a.row[k]!=null||T==='sales.addRow');h=`<div class="rqer">${ks.map(k=>inp('row.'+k,k,k==='date'?{t:'d'}:NUM.includes(k)?{t:'n'}:k==='client'?{list:'rqe_vl'}:{})).join('')}</div>`}
  else if(T==='testReport.attachFile')h=`<div class="rqer">${inp('reportNo','접수번호')}</div>`
  else if(T==='production.attachFile')h=`<div class="rqer">${inp('orderNo','오더번호')}${inp('kind','종류',{opts:[['statement','거래명세서'],['workOrder','작업의뢰서'],['purchaseOrder','발주서']]})}${inp('process','공정 (비우면 앞 출고 줄)',{list:'procs'})}${inp('shipDate','출고일',{t:'d'})}${inp('shipQty','출고량',{t:'n'})}${inp('replace','기존 파일 바꾸기',{t:'b'})}</div><div class="muted" style="font-size:11px">공정·출고일을 비워 두면 같은 요청에서 앞에 추가한 출고 줄(고친 내용 그대로)에 붙어요.</div>`;
- return h?`<div class="rqedit">${h}</div>`:''}
+  else if(T==='receivable.add')h=`<div class="rqer">${inp('company','거래처',{list:'rqe_vl'})}${inp('invoiceDate','계산서일자',{t:'d'})}${inp('amount','출고금액',{t:'n'})}${inp('qty','수량',{t:'n'})}${inp('unit','단위')}${inp('item','품목/내역')}${inp('memo','비고',{w:1})}${a.paid!=null?inp('paid','입금액',{t:'n'}):''}${`<label class="rqel rqeb"><input type="checkbox" id="${id('linkToBill')}" data-f="${esc(f)}" data-i="${i}" data-k="linkToBill" data-t="b" onchange="rqSet(this)" ${a.linkToBill!==false?'checked':''}> 기존 청구서·미수금에 입금 연결</label>`}</div>`+(a.pays||[]).map((_,j)=>`<div class="rqer"><span class="muted">${j+1}</span>${inp(`pays.${j}.date`,'입금일',{t:'d'})}${inp(`pays.${j}.amount`,'입금액',{t:'n'})}${inp(`pays.${j}.memo`,'비고',{w:1})}</div>`).join('')
+ else if(T==='receivable.addPay')h=`<div class="rqer">${inp('id','미수금/청구서 id')}${inp('company','거래처',{list:'rqe_vl'})}${inp('invoiceDate','계산서일자',{t:'d'})}${inp('amount','출고금액(구분)',{t:'n'})}${inp('pay.date','입금일',{t:'d'})}${inp('pay.amount','입금액',{t:'n'})}${inp('pay.memo','비고',{w:1})}</div>`;
+return h?`<div class="rqedit">${h}</div>`:''}
 // ---- 받은편지함 확인 ----
 async function rqRefresh(why){if(!A.reqList)return;let r;try{r=await A.reqList()}catch(e){return}
  rqPend=r.pending||[];const nw=rqPend.filter(x=>!rqSeen.has(x.file+'#'+x.hash));nw.forEach(x=>rqSeen.add(x.file+'#'+x.hash));

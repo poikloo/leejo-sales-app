@@ -484,6 +484,86 @@ Grok Bot 같은 외부 도우미가 **JSON 파일**을 정해진 폴더에 넣�
 
 서류 보관함 화면은 없앴습니다(2026-11-26). `docs.add`는 더 이상 받지 않습니다(「지원하지 않습니다」 오류). 첨부는 각 카테고리로 보내세요: 생산 관리 `production.attachFile`, TEST REPORT `testReport.attachFile`, 품질 기준 `quality.attachFile`, 거래처 명함·사업자등록증 `contact.attachImage`.
 
+### 3.17 미수금 — `receivable.add` · `receivable.addPay`
+
+청구서 › 미수금 탭의 **직접 입력 미수금**(`receivables[]`)과, 청구완료(잠금) 청구서의 입금(`bills[].pays`)을 요청함으로 넣습니다. 적용하면 앱에서 직접 입력한 것과 같고, Ctrl+Z로 되돌릴 수 있습니다.
+
+거래처 이름(`company`)은 `(주)` · `㈜` · `주식회사` 접두어와 공백을 무시하고 비교합니다. 요청에는 접두어 없이 적으세요 (예: `"가나상사"` → 앱의 `"(주)가나상사"`와 같음).
+
+#### `receivable.add` — 직접 미수금 추가
+
+| 필드 | 필수 | 설명 |
+|---|---|---|
+| `company` | ✔ | 거래처 (접두어 없이) |
+| `invoiceDate` | ✔ | 계산서일자 `YYYY-MM-DD` (미수금의 청구일) |
+| `amount` | ✔ | 출고금액, **부가세 포함** (청구금액 `total`) |
+| `qty` |  | 출고수량 (숫자) |
+| `unit` |  | 단위 (예: `"Y"`) |
+| `item` |  | 품목/내역 |
+| `memo` |  | 비고 |
+| `paid` |  | 이미 받은 금액 (숫자). `pays`와 함께 쓸 수 없음. 입금일이 없으면 비움 → 화면에는 **날짜 미상** |
+| `pays` |  | 입금 배열 `[{date, amount, memo}]`. 부분수금 가능. `date`는 비우거나 `null`이어도 됨 |
+| `linkToBill` |  | 기본 `true`. 같은 거래처·일자·금액의 청구완료 청구서(또는 직접 미수금)가 이미 있으면 **직접 미수금은 넣지 않고**, 입금만 그 대상에 연결합니다. `false`면 입금도 연결하지 않고 건너뜁니다 |
+
+같은 거래처(접두어 무시)·같은 `invoiceDate`·같은 `amount`의 **청구완료 청구서**가 이미 있으면 직접 미수금으로 중복 추가하지 않습니다. 카드에 경고가 뜨고, 입금이 있으면 그 청구서에 연결합니다(미리보기에 보임). 같은 직접 미수금이 이미 있어도 마찬가지입니다. 대상이 여러 개면 오류(적용 불가).
+
+```json
+{ "type": "receivable.add",
+  "company": "예시물산",
+  "invoiceDate": "2025-06-10",
+  "qty": 35520,
+  "unit": "Y",
+  "amount": 12800000,
+  "item": "(예시) 가방 원단",
+  "memo": "(예시) 6월 계산서",
+  "pays": [
+    { "date": "2025-07-15", "amount": 5000000, "memo": "(예시) 1차" },
+    { "date": null, "amount": 3000000, "memo": "(예시) 입금일 미상" }
+  ] }
+```
+
+입금 합계만 알고 날짜를 모르면 `paid`를 씁니다.
+
+```json
+{ "type": "receivable.add",
+  "company": "예시상사",
+  "invoiceDate": "2025-03-20",
+  "amount": 2200000,
+  "qty": 800,
+  "unit": "Y",
+  "item": "(예시) 메쉬 원단",
+  "paid": 500000 }
+```
+
+저장 형식(`receivables[]`): `{id, client, date, item, qty, unit, total, memo, pays[], created}`. `pays[]`는 `{id, date, amount, memo}` (`date`가 비면 화면에는 `날짜 미상`). 수량·단위는 미수금 목록의 내역 칸과 수정 창에 보입니다.
+
+#### `receivable.addPay` — 입금 추가
+
+직접 미수금 또는 **청구완료** 청구서에 입금 한 줄을 넣습니다. 대상이 없거나 여러 개면 카드에 오류가 나고 **[적용]이 꺼집니다**.
+
+| 필드 | 필수 | 설명 |
+|---|---|---|
+| `id` | 택1 | 미수금 `id` 또는 청구서 `id`(스냅샷 `bills[].id` / `receivables[].id`) |
+| `company` + `invoiceDate` | 택1 | 거래처(접두어 무시) + 계산서일자. 같은 건이 여러 개면 `amount`(출고금액, 부가세 포함)로 가릅니다 |
+| `amount` |  | 출고금액. `company`+`invoiceDate`로 찾을 때 구분이 필요하면 적습니다 |
+| `pay` | ✔ | `{date, amount, memo}`. `pay.amount` 필수(0 불가). `date`는 비우거나 `null`이어도 됨 (`날짜 미상`) |
+
+입금 합계가 청구금액을 넘으면 카드에 경고가 뜨지만 적용은 됩니다.
+
+```json
+{ "type": "receivable.addPay",
+  "company": "예시물산",
+  "invoiceDate": "2025-06-10",
+  "amount": 12800000,
+  "pay": { "date": "2025-08-20", "amount": 2000000, "memo": "(예시) 2차" } }
+```
+
+```json
+{ "type": "receivable.addPay",
+  "id": "m1",
+  "pay": { "date": "", "amount": 150000, "memo": "(예시) 잔금, 일자 미상" } }
+```
+
 ## 4. 전체 예시 파일
 
 `2026-10-28_001_new-order.json`:
@@ -553,7 +633,7 @@ Grok Bot 같은 외부 도우미가 **JSON 파일**을 정해진 폴더에 넣�
 | `readOnly` | 항상 `true` |
 | `priceSettings` | 단가 계산 설정: `fx` 환율(USD→KRW), `yd2m`(0.9144), `vat`(0.1), `defaultDyeShrink`/`defaultProc1Shrink`/`defaultProc2Shrink`/`defaultMargin` (비율, 0.05 = 5%) |
 | `counts` | 각 목록의 건수 |
-| `prices` `sales` `orders` `statements` `testReports` `contacts` `qualityStandards` `bills` | 아래 표 |
+| `prices` `sales` `orders` `statements` `testReports` `contacts` `qualityStandards` `bills` `receivables` | 아래 표 |
 
 ### `prices[]` — 단가 관리 (YD당, 원)
 
@@ -603,5 +683,11 @@ Grok Bot 같은 외부 도우미가 **JSON 파일**을 정해진 폴더에 넣�
 ### `bills[]` — 청구서 (월 · 거래처별, 나눈 청구서는 따로 한 항목)
 
 `id`(기본 `"YYYY-MM|거래처"`, 나눈 청구서 `"YYYY-MM|거래처#…"` — 요청의 `billId`로 사용) `label`(구분명, 기본 청구서는 보통 `""`) `primary`(기본 청구서 true) `autoLines`(자동 줄 켜짐 true / 수동 청구서 false) `billsForClientMonth`(같은 달·거래처 청구서 장수)
-`month` `client` `status`(미청구/청구완료) `locked` `issueDate` `qty` `supply` `vat` `total` `warnings[]`
+`month` `client` `status`(미청구/청구완료) `locked` `issueDate` `qty` `supply` `vat` `total` `warnings[]` `pays[]{date,amount,memo}`(미수금 탭에서 넣은 입금. 없으면 빈 배열. `date`가 `""`이면 입금일 미상)
 `lines[]{lineId,manual(수동 줄 true),item,spec,orderNo,qty,unitPrice,vatIncluded,supply,vat,total,memo,source(auto/sales/edited/manual)}` `shipments[]{date,item,orderNo,qty}` `excluded[]{orderNo,item,qty,reason(deleted/duplicate)}`(이 달 청구에서 제외한 자동 줄) `excludedOnly`(자동 줄이 모두 제외돼 목록에 안 보이는 청구서)
+
+### `receivables[]` — 직접 입력 미수금 (청구서 › 미수금)
+
+청구완료 청구서의 미수는 `bills[]`(및 `pays`)를 보세요. 이 목록은 예전에 직접 적은 미수금만 있습니다.
+
+`id`(요청의 `receivable.addPay` `id`로 사용) `client` `date`(계산서일자) `item` `qty`(없으면 `null`) `unit` `total`(부가세 포함) `paid` `balance` `status`(미입금/부분입금/입금완료) `memo` `pays[]{date,amount,memo}`(`date`가 `""`이면 입금일 미상) `created`
