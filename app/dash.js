@@ -45,7 +45,7 @@ function ivLoad(r){const o=r&&!Array.isArray(r)&&r.invoices&&typeof r.invoices==
 function ivPayload(){return {invoices}}
 function ivImport(r){if(r&&!Array.isArray(r)&&r.invoices)ivLoad(r)}
 function ivCard(ym){const L=typeof blMonth==='function'?blMonth(ym).filter(v=>!v.empty):[],t=L.reduce((a,v)=>a+v.T.tot,0),todo=L.filter(v=>v.status==='todo').length,n=L.map(v=>v.client).join(', ');
- return `<div class="card dbk" style="cursor:pointer" onclick="blYm='${ym}';blSel=null;go('bill')" title="${esc(n)}"><div class="muted">이번 달 청구서</div><b>${dbNum(L.length)}건</b><small class="muted dbl">${L.length?`미청구 ${todo}건 · ₩${blWon(t)}`:'출고 없음'}</small></div>`}
+ return `<div class="card dbk" style="cursor:pointer" onclick="ubTab='bill';blYm='${ym}';blSel=null;go('bill')" title="${esc(n)}"><div class="muted">이번 달 청구서</div><b>${dbNum(L.length)}건</b><small class="muted dbl">${L.length?`미청구 ${todo}건 · ₩${blWon(t)}`:'출고 없음'}</small></div>`}
 function ivSugg(){const s=new Set();(typeof orders!=='undefined'?orders:[]).forEach(o=>o.client&&s.add(o.client));(typeof contacts!=='undefined'?contacts:[]).forEach(c=>c.company&&s.add(c.company));return [...s].sort()}
 function ivRows(){$('iv_rows').innerHTML=ivDraft.map((r,i)=>`<div style="display:grid;grid-template-columns:1fr 90px 32px;gap:6px;margin-bottom:6px"><input list="iv_dl" placeholder="거래처명" value="${esc(r.client)}" oninput="ivDraft[${i}].client=this.value"><input type="number" min="0" value="${r.count}" oninput="ivDraft[${i}].count=this.value"><button type="button" onclick="ivDraft.splice(${i},1);ivRows()">✕</button></div>`).join('')||'<p class="muted">거래처를 추가하세요.</p>'}
 function ivEdit(ym){ivDraft=(invoices[ym]||[]).map(x=>({...x}));$('dt').textContent=`이번 달 청구서 (${ym.replace('-','년 ')}월)`;
