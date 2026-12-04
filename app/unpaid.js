@@ -28,14 +28,15 @@ function ubApplySort(L){const {k,d}=ubSortGet();return L.slice().sort((a,b)=>{le
  return String(b.date||'').localeCompare(String(a.date||''))||String(a.id||'').localeCompare(String(b.id||''))})}
 function ubNormPay(p){p=p&&typeof p==='object'?p:{};return {id:String(p.id||uid()),date:ubDt(p.date),amount:ubNum(p.amount),memo:String(p.memo||'')}}
 const ubPayList=a=>(Array.isArray(a)?a:[]).map(ubNormPay).filter(p=>p.amount!==0);
+const ubPaysNeedId=a=>(Array.isArray(a)?a:[]).some(p=>p&&typeof p==='object'&&!p.id);
 function ubQtyN(v){if(v==null||String(v).trim()==='')return '';const n=+String(v).replace(/[,\s]/g,'');return isFinite(n)?n:''}
 const ubQtyTxt=r=>{const q=r&&r.qty!=null&&r.qty!==''?((typeof r.qty==='number')?r.qty.toLocaleString('ko-KR'):String(r.qty)):'',u=r&&r.unit?String(r.unit):'';return [q,u].filter(Boolean).join(' ')}
 const ubPayDate=p=>p&&p.date?p.date:'날짜 미상';
 function ubNormRcv(x){x=x&&typeof x==='object'?x:{};return {id:String(x.id||uid()),client:String(x.client||'').trim(),date:ubDt(x.date),item:String(x.item||''),qty:ubQtyN(x.qty),unit:String(x.unit||'').trim(),total:ubNum(x.total),memo:String(x.memo||''),pays:ubPayList(x.pays),created:String(x.created||'')}}
-function ubLoad(r){receivables=r&&!Array.isArray(r)&&Array.isArray(r.receivables)?r.receivables.map(ubNormRcv):[]}
+function ubLoad(r){const raw=r&&!Array.isArray(r)&&Array.isArray(r.receivables)?r.receivables:[];const mig=raw.some(x=>x&&ubPaysNeedId(x.pays));receivables=raw.map(ubNormRcv);if(mig)setTimeout(save,0)}
 const ubPayload=()=>({receivables});
 function ubImport(raw){if(raw&&!Array.isArray(raw)&&Array.isArray(raw.receivables))ubLoad(raw)}
-function ubSnap(){const today=ymd(new Date());return receivables.map(x=>{const r=ubFin({...x},today);return {id:r.id,client:r.client,date:r.date,item:r.item,qty:r.qty===''||r.qty==null?null:r.qty,unit:r.unit||'',total:r.total,paid:r.paid,balance:r.bal,status:r.st==='none'?'미입금':r.st==='part'?'부분입금':'입금완료',memo:r.memo||'',pays:(r.pays||[]).map(p=>({date:p.date||'',amount:p.amount,memo:p.memo||''})),created:r.created||'',search:snapS([r.client,r.date,r.item,r.qty,r.unit,r.memo])}})}
+function ubSnap(){const today=ymd(new Date());return receivables.map(x=>{const r=ubFin({...x},today);return {id:r.id,client:r.client,date:r.date,item:r.item,qty:r.qty===''||r.qty==null?null:r.qty,unit:r.unit||'',total:r.total,paid:r.paid,balance:r.bal,status:r.st==='none'?'미입금':r.st==='part'?'부분입금':'입금완료',memo:r.memo||'',pays:(r.pays||[]).map(p=>({id:p.id||'',date:p.date||'',amount:p.amount,memo:p.memo||''})),created:r.created||'',search:snapS([r.client,r.date,r.item,r.qty,r.unit,r.memo])}})}
 // ---- 목록 만들기 ----
 function ubDays(from,to){if(!from)return null;const a=from.split('-').map(Number),b=to.split('-').map(Number);return Math.round((Date.UTC(b[0],b[1]-1,b[2])-Date.UTC(a[0],a[1]-1,a[2]))/864e5)}
 function ubFin(r,today){r.paid=(r.pays||[]).reduce((s,p)=>s+p.amount,0);r.bal=Math.max(0,r.total-r.paid);r.st=r.paid<=0?'none':r.paid<r.total?'part':'done';

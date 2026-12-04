@@ -1,8 +1,8 @@
-// ===== 요청함: 미수금 (receivable.add · receivable.addPay) =====
+// ===== 요청함: 미수금 (receivable.add · receivable.addPay · receivable.updatePay) =====
 // 직접 입력 미수금(receivables[])과 청구완료 청구서(bills[].pays)에 입금을 넣음. 저장은 ubNormRcv · ubNormPay · save()(미리보기는 사본).
 // 거래처 이름은 (주)·㈜·주식회사 접두어와 공백을 무시하고 비교. 요청의 company는 접두어 없이 적음.
-Object.assign(RQ_T,{'receivable.add':'미수금 추가','receivable.addPay':'미수금 입금'});
-Object.assign(RQ_KEYS,{'receivable.add':['company','invoiceDate','qty','unit','amount','paid','pays','memo','item','linkToBill'],'receivable.addPay':['id','company','invoiceDate','amount','pay']});
+Object.assign(RQ_T,{'receivable.add':'미수금 추가','receivable.addPay':'미수금 입금','receivable.updatePay':'미수금 입금 수정'});
+Object.assign(RQ_KEYS,{'receivable.add':['company','invoiceDate','qty','unit','amount','paid','pays','memo','item','linkToBill'],'receivable.addPay':['id','company','invoiceDate','amount','pay'],'receivable.updatePay':['id','company','invoiceDate','amount','payId','match','set']});
 
 const urCl=s=>ubClKey(s).replace(/\s+/g,'').toLowerCase();
 const urSameCl=(a,b)=>urCl(a)===urCl(b);
@@ -132,4 +132,48 @@ function urAddPay(a,it){
  urPushPays(t,[pay]);
  it.diff=[['대상','',urLb(t)+(t.kind==='bill'?' · 청구서':' · 직접')],['id','',t.id],['입금일','',pay.date||'날짜 미상'],['입금액','',ubWon(pay.amount)+'원'],['비고','',pay.memo||'-'],['입금 합계',ubWon(before),ubWon(before+pay.amount)]].filter(r=>r[2]!=='-'||r[0]!=='비고')}
 
-Object.assign(RQ_H,{'receivable.add':urAdd,'receivable.addPay':urAddPay});
+
+function urPaysRef(t){
+ if(t.kind==='man'){t.x.pays=ubPayList(t.x.pays);t.pays=t.x.pays;return t.x.pays}
+ const b=t.b||blGet(t.id);b.pays=ubPayList(b.pays);t.pays=b.pays;t.b=b;return b.pays}
+
+function urPayMatch(p,m,it){
+ if('amount' in m&&m.amount!=null&&m.amount!==''){const n=rqN(m.amount);if(isNaN(n)){it.errors.push('match.amount는 숫자여야 합니다');return false}if(p.amount!==ubNum(n))return false}
+ if('date' in m){const d=rqDate(m.date,'match.date',it,false);if(d==null)return false;if((p.date||'')!==d)return false}
+ if('memo' in m&&m.memo!=null){if(String(p.memo||'')!==String(m.memo))return false}
+ return true}
+
+function urFindPay(t,a,it){
+ const list=urPaysRef(t),pid=rqS(a.payId);
+ if(pid){const hits=list.filter(p=>p.id===pid);if(!hits.length){it.errors.push(`payId '${pid}'인 입금이 없습니다`);return null}if(hits.length>1){it.errors.push(`payId '${pid}'인 입금이 ${hits.length}건입니다`);return null}return hits[0]}
+ if(!rqObj(a.match)){it.errors.push('payId 또는 match{amount, date, memo}가 없습니다');return null}
+ rqExtra(a.match,['amount','date','memo'],'match',it);
+ const has=('amount' in a.match&&a.match.amount!=null&&a.match.amount!=='')||('date' in a.match)||('memo' in a.match&&a.match.memo!=null);
+ if(!has){it.errors.push('match{amount, date, memo} 중 찾을 조건이 없습니다');return null}
+ const hits=list.filter(p=>urPayMatch(p,a.match,it));
+ if(it.errors.length)return null;
+ if(!hits.length){it.errors.push('조건에 맞는 입금이 없습니다');return null}
+ if(hits.length>1){it.errors.push(`조건에 맞는 입금이 ${hits.length}건입니다 — payId로 골라 주세요`);return null}
+ return hits[0]}
+
+function urUpdatePay(a,it){
+ const t=urFindTarget(a,it);
+ if(!rqObj(a.set))it.errors.push('set{date, amount, memo} 객체가 없습니다');
+ else{rqExtra(a.set,['date','amount','memo'],'set',it);if(!('date' in a.set||'amount' in a.set||'memo' in a.set))it.errors.push('set{date, amount, memo} 중 바꿀 항목이 없습니다')}
+ it.summary=t?`'${urLb(t)}'의 입금을 수정합니다`:'미수금·청구서의 입금을 수정합니다';
+ if(it.errors.length||!t||!rqObj(a.set))return;
+ const pay=urFindPay(t,a,it);
+ if(it.errors.length||!pay)return;
+ const before={date:pay.date||'',amount:pay.amount,memo:pay.memo||''};
+ let date=before.date,amount=before.amount,memo=before.memo;
+ if('date' in a.set){const d=rqDate(a.set.date,'set.date',it,false);if(d==null)return;date=d}
+ if('amount' in a.set){const n=rqN(a.set.amount);if(a.set.amount==null||a.set.amount===''||isNaN(n)||n===0){it.errors.push('set.amount(입금액)가 없거나 0입니다');return}if(n<0){it.errors.push('set.amount는 양수여야 합니다');return}amount=ubNum(n)}
+ if('memo' in a.set)memo=a.set.memo==null?'':String(a.set.memo);
+ if(it.errors.length)return;
+ const sum0=(t.pays||[]).reduce((s,p)=>s+(+p.amount||0),0),sum1=sum0-before.amount+amount;
+ if(sum1>(+t.total||0))it.warns.push(`입금액 합계 ${ubWon(sum1)}원이 청구금액 ${ubWon(t.total)}원보다 큽니다 (기존 ${ubWon(sum0)}원 → ${ubWon(sum1)}원)`);
+ pay.date=date;pay.amount=amount;pay.memo=memo;
+ it.summary=`'${urLb(t)}'의 입금을 수정합니다`;
+ it.diff=[['대상',urLb(t)+(t.kind==='bill'?' · 청구서':' · 직접'),urLb(t)+(t.kind==='bill'?' · 청구서':' · 직접')],['id',t.id,t.id],['입금 id',pay.id,pay.id],['입금일',before.date||'날짜 미상',date||'날짜 미상'],['입금액',ubWon(before.amount)+'원',ubWon(amount)+'원'],['비고',before.memo||'-',memo||'-'],['입금 합계',ubWon(sum0),ubWon(sum1)]]}
+
+Object.assign(RQ_H,{'receivable.add':urAdd,'receivable.addPay':urAddPay,'receivable.updatePay':urUpdatePay});

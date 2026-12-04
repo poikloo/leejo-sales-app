@@ -19,9 +19,10 @@ function blNormBill(b){b=b&&typeof b==='object'?b:{};const ym=/^\d{4}-\d{2}$/.te
  issue:/^\d{4}-\d{2}-\d{2}$/.test(b.issue||'')?b.issue:'',dest:String(b.dest||''),memo:String(b.memo||''),lines:(Array.isArray(b.lines)?b.lines:[]).map(blNormLine),ships:(Array.isArray(b.ships)?b.ships:[]).map(blNormShip),frozen:b.frozen&&typeof b.frozen==='object'?b.frozen:null,...(Array.isArray(b.pays)&&b.pays.length?{pays:b.pays.map(p=>typeof ubNormPay==='function'?ubNormPay(p):p)}:{})}}
 function blLoad(r){const o=r&&!Array.isArray(r)&&r.bills&&typeof r.bills==='object'?r.bills:{};bills={};
  // 예전 데이터(키 '월|거래처', id 없음) → id = 키 그대로(기본 청구서). id가 그 달·거래처와 안 맞거나 겹치면 안전하게 다시 매김
- Object.entries(o).forEach(([k,x])=>{if(!x||typeof x!=='object')return;const b=blNormBill({...x,id:x.id||k});if(!b.client)return;const P=blKey(b.ym,b.client);
+ let mig=false;
+ Object.entries(o).forEach(([k,x])=>{if(!x||typeof x!=='object')return;if(typeof ubPaysNeedId==='function'&&ubPaysNeedId(x.pays))mig=true;const b=blNormBill({...x,id:x.id||k});if(!b.client)return;const P=blKey(b.ym,b.client);
   if(b.id!==P&&!b.id.startsWith(P+'#'))b.id=bills[P]?P+'#'+uid():P;if(bills[b.id])b.id=P+'#'+uid();if(b.id===P)b.own=[];bills[b.id]=b});
- const i=r&&!Array.isArray(r)&&r.billInfo&&typeof r.billInfo==='object'?r.billInfo:{};billInfo={};BL_INFO.forEach(([k])=>billInfo[k]=String(i[k]||''))}
+ const i=r&&!Array.isArray(r)&&r.billInfo&&typeof r.billInfo==='object'?r.billInfo:{};billInfo={};BL_INFO.forEach(([k])=>billInfo[k]=String(i[k]||''));if(mig)setTimeout(save,0)}
 const blPayload=()=>({bills,billInfo});
 function blImport(raw){if(raw&&!Array.isArray(raw)&&(raw.bills||raw.billInfo))blLoad(raw)}
 // 청구인 정보: 설정 값 → 없으면 기본 공급자(거래명세서) 값
@@ -497,7 +498,7 @@ function blSettings(){const el=$('bl_card');if(!el)return;const s=typeof defSup=
 function blSnap(){return blAllMonths().flatMap(m=>blMonthAll(m)).filter(v=>!v.empty||bills[v.key]).map(v=>({id:v.key,label:v.b.label,primary:v.prim,autoLines:v.b.auto,billsForClientMonth:blGroup(v.ym,v.client).length,month:v.ym,client:v.client,status:v.status==='done'?'청구완료':'미청구',locked:!!v.b.locked,issueDate:blIssue(v),
  qty:v.T.qty,supply:v.T.sup,vat:v.T.vat,total:v.T.tot,warnings:v.warn.map(w=>w.t),
  lines:v.lines.map(l=>({lineId:l.id,manual:l.src==='manual',item:l.item,spec:l.spec,orderNo:l.orderNo||'',qty:+l.qty||0,unitPrice:l.vat==='inc'?null:+l.price||0,vatIncluded:l.vat==='inc',supply:l.c.sup,vat:l.c.vat,total:l.c.tot,memo:l.memo,source:{a:'auto',s:'sales',m:'edited',u:'manual'}[l.badge]||''})),
- shipments:v.ships.map(s=>({date:s.date,item:s.item,orderNo:s.orderNo,qty:s.qty})),excluded:v.excl.map(e=>({orderNo:e.orderNo,item:e.item,qty:e.qty,reason:e.why==='dup'?'duplicate':'deleted'})),excludedOnly:v.allExcl,pays:(Array.isArray(v.b.pays)?v.b.pays:[]).map(p=>({date:p.date||'',amount:+p.amount||0,memo:p.memo||''})),search:snapS([v.client,v.ym,v.b.label,...v.lines.flatMap(l=>[l.item,l.orderNo,l.spec,l.memo]),...(v.b.pays||[]).map(p=>p.memo)])}))}
+ shipments:v.ships.map(s=>({date:s.date,item:s.item,orderNo:s.orderNo,qty:s.qty})),excluded:v.excl.map(e=>({orderNo:e.orderNo,item:e.item,qty:e.qty,reason:e.why==='dup'?'duplicate':'deleted'})),excludedOnly:v.allExcl,pays:(Array.isArray(v.b.pays)?v.b.pays:[]).map(p=>({id:p.id||'',date:p.date||'',amount:+p.amount||0,memo:p.memo||''})),search:snapS([v.client,v.ym,v.b.label,...v.lines.flatMap(l=>[l.item,l.orderNo,l.spec,l.memo]),...(v.b.pays||[]).map(p=>p.memo)])}))}
 (()=>{const s=document.createElement('style');s.textContent=`
 .blsum{display:flex;gap:10px;margin-bottom:10px}.blsum>div{flex:1;background:#fff;border-radius:8px;padding:10px 14px;box-shadow:0 1px 3px #0001}.blsum small{color:#777}.blsum b{display:block;font-size:18px;margin-top:2px}
 .blalert{background:#fff6f5;border:1px solid #f3c7c3;border-radius:6px;padding:8px 12px;margin-bottom:10px;font-size:12.5px;display:flex;flex-wrap:wrap;gap:6px 16px;color:#a32020}.blalert a{color:#a32020}
