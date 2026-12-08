@@ -38,7 +38,13 @@ function tfList(M,sel,opt){const q=opt&&opt.noQ?[]:(($('tfk')?$('tfk').value:'')
   if(q.length){const t=r.mid&&trs.find(x=>x.id===r.mid),h=[m.k,r.name,r.noFmt,r.no,TRFEE.noKey(r.no),r.items,r.result,r.fail,r.memo,d.lab||(t&&t.lab)||'',r.date||(t&&t.recv)||'',d.from,d.to].join('\n').toLowerCase();if(!q.every(w=>h.includes(w)))return}
   L.push({d,r,i,mon:m.k})}))});return L}
 // ---- 화면 ----
-function tfTA(i,d,k,v,rows,ed){return `<textarea data-d="${d}" data-i="${i}" data-k="${k}" rows="${rows}" class="${ed?'ed':''}" oninput="tfSet(this)" onchange="tfSave()">${esc(v||'')}</textarea>`}
+function tfTA(i,d,k,v,rows,ed){return `<textarea data-d="${d}" data-i="${i}" data-k="${k}" rows="1" class="${ed?'ed':''}" oninput="tfSet(this);tfGrowRow(this.closest('tr'))" onfocus="tfGrowRow(this.closest('tr'))" onchange="tfSave()">${esc(v||'')}</textarea>`}
+// 칸 높이 = 내용 높이 (글이 길어지면 행도 늘어남) · 칸 넓이가 바뀌면(열 너비 조절·창 크기) 다시 맞춤
+function tfGrow(el){if(!el||el.tagName!=='TEXTAREA'||!el.offsetWidth)return;el.style.height='0px';const cs=getComputedStyle(el),bd=(parseFloat(cs.borderTopWidth)||0)+(parseFloat(cs.borderBottomWidth)||0);el.style.height=el.scrollHeight+bd+'px'}
+function tfGrowRow(tr){if(!tr)return;const tas=[...tr.querySelectorAll('textarea')];tas.forEach(t=>{t.style.height=''});tas.forEach(tfGrow);const m=Math.max(0,...tas.map(t=>t.offsetHeight));tas.forEach(t=>{t.style.height=m+'px'})}
+function tfGrowAll(){const tb=$('tftb');if(!tb||!tb.offsetWidth)return;[...tb.rows].forEach(tfGrowRow);tfGrowWatch()}
+let tfGrowRO=null;
+function tfGrowWatch(){if(tfGrowRO||typeof ResizeObserver!=='function')return;const t=document.querySelector('table.tft');if(!t)return;let w=-1,tw=-1;tfGrowRO=new ResizeObserver(()=>{const cw=[...t.tHead.rows[0].cells].map(c=>c.offsetWidth).join(','),nw=t.offsetWidth;if(cw===w&&nw===tw)return;w=cw;tw=nw;tfGrowAll()});tfGrowRO.observe(t)}
 const tfRows=(s,w)=>Math.max(1,String(s||'').split('\n').reduce((a,l)=>a+Math.max(1,Math.ceil(l.length/w)),0));
 const tfAmtIn=(d,i,k,v,ed)=>`<input class="am${ed?' ed':''}" data-d="${d}" data-i="${i}" data-k="${k}" inputmode="numeric" value="${tfHas(v)?tfN(v):''}" onchange="tfAmt(this)">`;
 function tfSyncDates(){if($('tff'))$('tff').value=tfFrom;if($('tft'))$('tft').value=tfTo;if($('tfdx'))$('tfdx').classList.toggle('on',tfHasRange())}
@@ -55,7 +61,7 @@ function tfRender(){if(!$('tftb'))return;const M=tfMonths();
   <td><select data-d="${d.id}" data-i="${i}" data-k="result" class="${trRes(r.result)}" onchange="tfSet(this);tfSave()"><option value=""></option>${['합격','불합격'].map(v=>`<option${r.result===v?' selected':''}>${v}</option>`).join('')}${r.result&&!['합격','불합격'].includes(r.result)?`<option selected>${esc(r.result)}</option>`:''}</select></td>
   <td>${tfTA(i,d.id,'fail',r.fail,n,ed.fail)}</td><td>${tfTA(i,d.id,'memo',r.memo,n,ed.memo)}</td><td class="amt">${tfAmtIn(d.id,i,'supply',r.supply,ed.supply)}</td><td class="amt">${tfAmtIn(d.id,i,'total',r.total,ed.total)}</td><td style="text-align:center"><button class="del tfx" title="삭제" onclick="tfDel('${d.id}',${i})">×</button></td></tr>`}).join('')
   :`<tr><td colspan="10">${tot?'조건에 맞는 내역이 없습니다.':'분석료 내역이 없습니다. [청구서 PDF 불러오기] 또는 [엑셀 가져오기]로 등록하세요.'}</td></tr>`;
- if(typeof crInit==='function')crInit()}
+ if(typeof crInit==='function')crInit();tfGrowAll()}
 function tfSumTxt(L){const s=tfSumOf(L);return `공급가액 <b>${tfN(s.supply)}</b> · 부가세 <b>${tfN(s.vat)}</b> · 합계 <b>${tfN(s.total)}</b>`}
 function tfInfo(sel,ds,L,tot){const M=tfMonths(),scope=sel?ds.flatMap(d=>d.rows.map((r,i)=>({d,r,i}))):tfHasRange()?tfList(M,'',{noQ:true}):[],filt=L.length!==tot;
  if(!sel&&!tfHasRange())return `<div class="tfbar"><span class="sum" id="tfsum">총 <b>${L.length}</b>건${filt?` <small class="muted">/ 전체 ${tot}</small>`:''} · ${tfSumTxt(L)}</span></div>`;
