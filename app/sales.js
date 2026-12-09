@@ -24,9 +24,15 @@ function slAgg(rows,f){const b=f.basis,V=rows.filter(x=>slOk(x,b)),ex=rows.lengt
  let mon=null,undated=0;if(f.year){mon=Array.from({length:12},()=>({cnt:0,amt:0}));cur.forEach(x=>{if(x.date){const m=mon[+x.date.slice(5,7)-1];m.cnt++;m.amt+=slAmt(x,b)}else undated++})}
  return {V,ex,yrs,yT,yTot,yCnt:byY.length,cT,cTot,sum,cnt,qty:cur.reduce((s,x)=>s+(+x.qty||0),0),clients:new Set(cur.map(x=>x.client)).size,rank:f.client?(cT.find(r=>r.c===f.client)||{}).rank:null,prevY,mon,undated,nYears:new Set(cur.map(x=>x.year)).size}}
 // ---- 화면 ----
-function slSetTab(t){slTab=t;render()}
+// 탭: dash 매출 현황 · list 매출 목록 · bill 청구서 · unpaid 미수금 (예전 따로 있던 '청구서' 카테고리를 여기로 합침)
+const SL_TABS=['dash','list','bill','unpaid'],slIsBill=()=>slTab==='bill'||slTab==='unpaid';
+function slSetTab(t){if(!SL_TABS.includes(t))t='dash';slTab=t;if(slIsBill()&&typeof ubTab!=='undefined')ubTab=t;if(!slIsBill()&&typeof blSel!=='undefined')blSel=null;render()}
 function slSel(id,opts,val,all){const e=$(id);if(!e)return;const h=`<option value="">${all}</option>`+opts.map(o=>`<option value="${esc(o)}">${esc(o)}</option>`).join('');if(e.dataset.h!==h){e.innerHTML=h;e.dataset.h=h}e.value=opts.map(String).includes(String(val))?val:''}
-function renderSales(){document.querySelectorAll('#p_sales .tab').forEach(e=>e.classList.toggle('on',e.dataset.t===slTab));$('sl_dash').style.display=slTab==='dash'?'':'none';$('sl_list').style.display=slTab==='list'?'':'none';
+function renderSales(){if(!SL_TABS.includes(slTab))slTab='dash';const sb=slIsBill();
+ const tb=$('sl_tabs');if(tb)tb.style.display=sb&&typeof blSel!=='undefined'&&blSel?'none':''; // 청구서 상세에서는 예전처럼 탭 줄을 숨김
+ document.querySelectorAll('#p_sales .tab').forEach(e=>e.classList.toggle('on',e.dataset.t===slTab));$('sl_dash').style.display=slTab==='dash'?'':'none';$('sl_list').style.display=slTab==='list'?'':'none';
+ $('blv').style.display=sb?'':'none';if(!sb)$('ubv').style.display='none';
+ if(sb){if(typeof ubTab!=='undefined')ubTab=slTab;renderBill();return}
  const ys=[...new Set(sales.map(x=>x.year).filter(Boolean))].sort((a,b)=>b-a),cs=[...new Set(sales.map(x=>x.client).filter(Boolean))].sort(lsCmp);
  if(slTab==='dash'){slSel('sd_y',ys,slF.year,'전체 연도');slSel('sd_c',cs,slF.client,'전체 거래처');$('sd_b').value=slF.basis;slF.year=$('sd_y').value;slF.client=$('sd_c').value;slDash();SLD.init();SLD.apply();if(typeof crInit==='function')crInit()}else{slSel('sl_y',ys,$('sl_y').value,'전체 연도');slSel('sl_c',cs,$('sl_c').value,'전체 거래처');slList()}}
 function slFilt(){slF.year=$('sd_y').value;slF.client=$('sd_c').value;slF.basis=$('sd_b').value;render()}

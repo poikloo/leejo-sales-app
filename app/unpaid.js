@@ -1,4 +1,4 @@
-// ===== 청구서 › 미수금 (탭): 청구서에서 받을 돈(미수) + 직접 적은 예전 미수금을 한 목록에서 입금까지 관리 =====
+// ===== 매출 / 청구서 › 미수금 (탭): 청구서에서 받을 돈(미수) + 직접 적은 예전 미수금을 한 목록에서 입금까지 관리 =====
 // 자동: 청구완료(잠금) 청구서 = 청구 금액(고정본 합계) — 매출 관리 행은 이미 청구서 줄로 들어오므로 따로 세지 않음 (이중 집계 없음). [작성중 포함]을 켜면 아직 잠그지 않은 청구서도 보임
 // 데이터: 청구서 입금 = 그 청구서(bills[].pays, 없으면 키 없음) · 직접 미수금 = data.json receivables[] {id,client,date,item,qty,unit,total,memo,pays[],created}
 // pays[] = {id,date,amount,memo} — 입금 여러 번(부분입금) 가능, 입금액 합계가 청구금액 이상이면 입금완료. 예전 data.json은 그대로 열림 (키 없으면 빈 목록)
@@ -59,12 +59,11 @@ const ubSum=L=>L.reduce((a,r)=>({n:a.n+1,total:a.total+r.total,paid:a.paid+r.pai
 function ubByClient(L){const m=new Map();L.forEach(r=>{let c=m.get(r.client);if(!c)m.set(r.client,c={client:r.client,n:0,total:0,paid:0,bal:0,days:null,date:''});c.n++;c.total+=r.total;c.paid+=r.paid;c.bal+=r.bal;if(r.days!=null&&(c.days==null||r.days>c.days))c.days=r.days;if(r.date&&(!c.date||r.date>c.date))c.date=r.date});
  return ubApplySort([...m.values()])}
 // ---- 탭 ----
-function ubSetTab(t){ubTab=t;if(typeof blYmPickClose==='function'&&typeof blYp!=='undefined'&&blYp)blYmPickClose();render()}
-// renderBill에서 먼저 부름: 미수금 탭이면 그 화면을 그리고 true
-function ubGate(){const tb=$('ub_tabs'),u=$('ubv'),b=$('blv');if(!tb||!u)return false;const on=ubTab==='unpaid'&&!blSel;
- tb.style.display=blSel?'none':'';tb.querySelectorAll('.tab').forEach(e=>e.classList.toggle('on',e.dataset.t===(on?'unpaid':'bill')));
+function ubSetTab(t){ubTab=t;if(typeof slTab!=='undefined')slTab=t==='unpaid'?'unpaid':'bill';if(typeof blYmPickClose==='function'&&typeof blYp!=='undefined'&&blYp)blYmPickClose();render()}
+// renderBill에서 먼저 부름: 미수금 탭이면 그 화면을 그리고 true (탭 줄 = 매출 / 청구서의 #sl_tabs, 청구서 상세에서는 숨김 — renderSales)
+function ubGate(){const u=$('ubv'),b=$('blv');if(!u)return false;const on=ubTab==='unpaid'&&!blSel;
  u.style.display=on?'':'none';b.style.display=on?'none':'';if(on){ubRender();return true}return false}
-function ubGoBill(key){ubTab='bill';blOpen(key)}
+function ubGoBill(key){ubTab='bill';if(typeof slTab!=='undefined')slTab='bill';blOpen(key)}
 // ---- 화면 ----
 const ubClients=all=>[...new Set([...all.map(r=>r.client),...(typeof contacts!=='undefined'?contacts.map(c=>c.company):[]),...orders.map(o=>o.client),...sales.map(s=>s.client)].filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ko'));
 function ubRender(){const el=$('ubv');if(!el)return;const all=ubRows(ubF.wip),cs=[...new Set(all.map(r=>r.client))].sort((a,b)=>a.localeCompare(b,'ko'));if(ubF.cl&&!cs.includes(ubF.cl))ubF.cl='';

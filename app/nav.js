@@ -8,18 +8,19 @@
  const C=()=>document.getElementById('content');
  const st=()=>{const p=page,o={page:p};
   if(p==='prod')o.pv=pv||null;
-  if(p==='bill'){o.bl=typeof blSel!=='undefined'&&blSel||null;o.ut=typeof ubTab!=='undefined'?ubTab:'bill'}
+  // 매출 / 청구서: 옮긴 청구서·미수금 탭은 예전처럼 각각 다른 화면(Esc 단계), 매출 현황↔매출 목록은 예전처럼 같은 화면. slt = 돌아갈 때 쓸 정확한 탭
+  if(p==='sales'){const t=typeof slTab!=='undefined'?slTab:'dash';o.slt=t;o.sg=t==='bill'||t==='unpaid'?t:'sl';if(o.sg!=='sl')o.bl=typeof blSel!=='undefined'&&blSel||null}
   if(p==='stmt')o.st=typeof stEd!=='undefined'&&stEd?stEd.id:null;
   if(p==='outwork')o.ow=typeof owEd!=='undefined'&&owEd?(owEd.id||'new'):null;
   if(p==='settings')o.set=typeof setSec!=='undefined'?setSec:'';
   if(p==='testrpt'){o.tc=typeof trCmpId!=='undefined'&&trCmpId||'';o.tt=typeof trTab!=='undefined'?trTab:'list'}
   return o};
  // 기록을 나누는 기준: TEST REPORT 기준 비교는 열림/닫힘만 (다른 성적서를 눌러 바꾸는 것은 같은 화면)
- const sigOf=o=>JSON.stringify([o.page,o.pv,o.bl,o.ut,o.st,o.ow,o.set,o.tc?1:0,o.tt]);
+ const sigOf=o=>JSON.stringify([o.page,o.pv,o.bl,o.sg,o.st,o.ow,o.set,o.tc?1:0,o.tt]);
  const snap=()=>{const o=st();o.sig=sigOf(o);const c=C();o.top=c?c.scrollTop:0;return o};
  // '◀ 목록'(data-back)으로 닫은 것은 '뒤로'라서 기록하지 않음 (기록의 직전 화면과 같으면 그 기록을 씀) → Esc를 다시 눌러도 상세로 되돌아가지 않음
  function check(){T=0;if(busy){bk=false;return} // Esc 처리 중에 눌린 '◀ 목록'은 navBack이 정리 — 표시를 남기면 다음 이동이 '뒤로'로 잘못 처리돼 기록이 빠짐
- const s=snap(),b=bk;bk=false;if(!cur){cur=s;return}if(s.sig===cur.sig)return;
+ const s=snap(),b=bk;bk=false;if(!cur){cur=s;return}if(s.sig===cur.sig){cur.slt=s.slt;return} // 같은 화면 안의 탭(매출 현황↔매출 목록)은 기록하지 않고 마지막 탭만 기억
   const top=S[S.length-1];if(b){if(top&&top.sig===s.sig)S.pop();cur=s;return}
   if(!(top&&top.sig===cur.sig))S.push(cur);if(S.length>NAV_MAX)S.shift();cur=s}
  const sched=()=>{if(!T)T=setTimeout(check,0)};
@@ -31,7 +32,10 @@
  // 기록한 화면으로 되돌림 (지워진 오더·청구서 등은 그 목록으로)
  function restore(t){busy=true;try{
   if(t.page==='prod')pv=t.pv&&orders.some(o=>o.id===t.pv)?t.pv:null;
-  if(t.page==='bill'&&typeof blSel!=='undefined'){if(typeof ubTab!=='undefined')ubTab=t.ut||'bill';if(t.bl){blSel=t.bl;blYm=t.bl.slice(0,7)}else blSel=null}
+  if(t.page==='bill'){t={...t,page:'sales',slt:t.ut==='unpaid'&&!t.bl?'unpaid':'bill'}} // 예전 '청구서' 페이지 기록 → 매출 / 청구서의 청구서·미수금 탭
+  if(t.page==='sales'&&typeof slTab!=='undefined'){const t2=t.slt||(slTab==='bill'||slTab==='unpaid'?'dash':slTab);slTab=t2;
+   if(typeof ubTab!=='undefined'&&(t2==='bill'||t2==='unpaid'))ubTab=t2;
+   if(typeof blSel!=='undefined'){if(t.bl&&(t2==='bill'||t2==='unpaid')){blSel=t.bl;blYm=t.bl.slice(0,7)}else blSel=null}}
   if(t.page==='stmt'&&typeof stEd!=='undefined'){if(t.st){if(!(stEd&&stEd.id===t.st)){const s=stmts.find(x=>x.id===t.st);if(s){stEd=JSON.parse(JSON.stringify(s));if(!stEd.lots.length)stEd.lots.push(emptyLot())}else if(!stEd||!edDirty(stEd))stEd=null}}else if(stEd&&!edDirty(stEd))stEd=null}
   if(t.page==='outwork'&&typeof owEd!=='undefined'){if(t.ow){if(!(owEd&&(owEd.id||'new')===t.ow)){const r=owReqs.find(x=>x.id===t.ow);if(r)owEd=JSON.parse(JSON.stringify(r));else if(!owEd||!edDirty(owEd))owEd=null}}else if(owEd&&!edDirty(owEd))owEd=null}
   if(t.page==='settings'&&typeof setSec!=='undefined')setSec=t.set||'';

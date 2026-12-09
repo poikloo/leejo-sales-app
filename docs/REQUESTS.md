@@ -486,7 +486,7 @@ Grok Bot 같은 외부 도우미가 **JSON 파일**을 정해진 폴더에 넣�
 
 ### 3.17 미수금 — `receivable.add` · `receivable.addPay` · `receivable.updatePay`
 
-청구서 › 미수금 탭의 **직접 입력 미수금**(`receivables[]`)과, 청구완료(잠금) 청구서의 입금(`bills[].pays`)을 요청함으로 넣거나 고칩니다. 적용하면 앱에서 직접 입력한 것과 같고, Ctrl+Z로 되돌릴 수 있습니다.
+매출 / 청구서 › 미수금 탭의 **직접 입력 미수금**(`receivables[]`)과, 청구완료(잠금) 청구서의 입금(`bills[].pays`)을 요청함으로 넣거나 고칩니다. 적용하면 앱에서 직접 입력한 것과 같고, Ctrl+Z로 되돌릴 수 있습니다.
 
 거래처 이름(`company`)은 `(주)` · `㈜` · `주식회사` 접두어와 공백을 무시하고 비교합니다. 요청에는 접두어 없이 적으세요 (예: `"가나상사"` → 앱의 `"(주)가나상사"`와 같음).
 
@@ -718,7 +718,7 @@ Grok Bot 같은 외부 도우미가 **JSON 파일**을 정해진 폴더에 넣�
 `month` `client` `status`(미청구/청구완료) `locked` `issueDate` `qty` `supply` `vat` `total` `warnings[]` `pays[]{id,date,amount,memo}`(미수금 탭에서 넣은 입금. 없으면 빈 배열. `id`는 요청의 `receivable.updatePay` `payId`로 사용. `date`가 `""`이면 입금일 미상)
 `lines[]{lineId,manual(수동 줄 true),item,spec,orderNo,qty,unitPrice,vatIncluded,supply,vat,total,memo,source(auto/sales/edited/manual)}` `shipments[]{date,item,orderNo,qty}` `excluded[]{orderNo,item,qty,reason(deleted/duplicate)}`(이 달 청구에서 제외한 자동 줄) `excludedOnly`(자동 줄이 모두 제외돼 목록에 안 보이는 청구서)
 
-### `receivables[]` — 직접 입력 미수금 (청구서 › 미수금)
+### `receivables[]` — 직접 입력 미수금 (매출 / 청구서 › 미수금)
 
 청구완료 청구서의 미수는 `bills[]`(및 `pays`)를 보세요. 이 목록은 예전에 직접 적은 미수금만 있습니다.
 

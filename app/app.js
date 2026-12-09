@@ -45,7 +45,9 @@ function save(){dataVer++;if(typeof dlvSyncAll==='function')dlvSyncAll();if(type
  A.save(JSON.stringify(keep).slice(0,-1)+(Object.keys(keep).length&&body.length>2?',':'')+body.slice(1)).catch(e=>uiAlert('저장 실패: '+e));snapSched()}
 function dday(s){const d=new Date(s.slice(0,10)+'T00:00'),t=new Date();t.setHours(0,0,0,0);return Math.round((d-t)/864e5)}
 const ddLabel=n=>n===0?'D-day':n>0?'D-'+n:'D+'+(-n),tag=x=>x.example?'<span class="ex">예시</span>':'';
-function go(p){if(p!=='prod'||page!=='prod')pv=p==='prod'?pv:null;page=p;document.querySelectorAll('.page').forEach(e=>e.classList.toggle('on',e.id==='p_'+p));document.querySelectorAll('#side a').forEach(a=>a.classList.toggle('on',a.dataset.p===p));$('ptitle').textContent=PT[p];$('bidadd').style.display=p==='bids'?'':'none';render();if(p==='gsearch'&&window.gsRender){if(window.gsDirty)gsDirty();gsRender()}xlOnGo(p);if(A.fbRerun&&document.body.classList.contains('fbon'))setTimeout(A.fbRerun,60)}
+// 예전 '청구서' 페이지 → 매출 / 청구서 안의 청구서(또는 미수금) 탭
+function goBillTab(){if(typeof slTab!=='undefined')slTab=typeof ubTab!=='undefined'&&ubTab==='unpaid'&&!(typeof blSel!=='undefined'&&blSel)?'unpaid':'bill'}
+function go(p){if(p==='bill'){goBillTab();p='sales'}if(p!=='prod'||page!=='prod')pv=p==='prod'?pv:null;page=p;document.querySelectorAll('.page').forEach(e=>e.classList.toggle('on',e.id==='p_'+p));document.querySelectorAll('#side a').forEach(a=>a.classList.toggle('on',a.dataset.p===p));$('ptitle').textContent=PT[p];$('bidadd').style.display=p==='bids'?'':'none';render();if(p==='gsearch'&&window.gsRender){if(window.gsDirty)gsDirty();gsRender()}xlOnGo(p);if(A.fbRerun&&document.body.classList.contains('fbon'))setTimeout(A.fbRerun,60)}
 document.querySelectorAll('#side a').forEach(a=>a.onclick=()=>{if(a.dataset.p==='outwork')owEd=null;if(a.dataset.p==='prod')pv=null;if(a.dataset.p==='settings')setSec='';go(a.dataset.p)});
 function mv(k){cur=new Date(cur.getFullYear(),cur.getMonth()+k,1);render()}
 function mvm(k){mcur=new Date(mcur.getFullYear(),mcur.getMonth()+k,1);render()}
@@ -75,7 +77,6 @@ function render(){const md=_md&&Date.now()-_md.t<1000?_md.el:null,ae=document.ac
 function _render(){
  if(page==='dash'){renderDash();slDashW()}
  if(page==='sales')renderSales();
- if(page==='bill')renderBill();
  if(page==='price')renderPrice();
  if(page==='prod')renderProd();
  if(page==='stmt')renderStmt();

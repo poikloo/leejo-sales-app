@@ -1,5 +1,5 @@
 // ===== 통합 검색 (앱 안 모든 데이터 로컬 검색, 띄어쓰기 무시, 여러 단어 AND) =====
-const GS_C=[['price','단가','#e67e22','단가 / 가공료','prtb','prOpen'],['prod','생산','#2f6fd6','생산 관리','ptb','openDetail'],['sales','매출','#16a085','매출 / 청구서','sltb','slOpen'],['bill','청구서','#d35400','청구서','','blOpen'],
+const GS_C=[['price','단가','#e67e22','단가 / 가공료','prtb','prOpen'],['prod','생산','#2f6fd6','생산 관리','ptb','openDetail'],['sales','매출','#16a085','매출 / 청구서','sltb','slOpen'],['bill','청구서','#d35400','매출 / 청구서','','blOpen'],
  ['stmt','거래명세서','#8e44ad','거래명세서','stb','editStmt'],['testrpt','TEST REPORT','#c0392b','TEST REPORT','trtb','trOpen'],['quality','품질 기준','#2c7a3a','품질 기준','',''],['contacts','거래처','#7f8c8d','거래처 정보','cttb','viewContact']];
 let gsTab='all',gsLast={q:'',R:{},ms:0},gsIdx=null,gsIdxVer=-1,gsT=0,gsLim=100;
 // 색인: 검색할 글(소문자·띄어쓰기 없앰)을 미리 만들어 둠 — 저장(dataVer 바뀜)·검색 화면에 들어올 때만 다시 만듦. 글자마다 전체 스냅샷을 만들던 것을 없앰
