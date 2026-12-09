@@ -1,4 +1,4 @@
-const ST=['진행중','개찰완료','낙찰','유찰'],PT={gsearch:'통합 검색',dash:'대시보드',check:'체크리스트',prod:'생산 관리',bids:'공고 일정',work:'작업의뢰서',outwork:'외주작업의뢰서',stmt:'거래명세서',sales:'매출 관리',price:'단가 관리',bill:'청구서',testrpt:'TEST REPORT',quality:'품질 기준',reqs:'요청함',contacts:'거래처 정보',settings:'설정'};
+const ST=['진행중','개찰완료','낙찰','유찰'],PT={gsearch:'통합 검색',dash:'대시보드',check:'체크리스트',prod:'생산 관리',bids:'공고 일정',work:'작업의뢰서',outwork:'외주작업의뢰서',stmt:'거래명세서',sales:'매출 / 청구서',price:'단가 / 가공료',bill:'청구서',testrpt:'TEST REPORT',quality:'품질 기준',reqs:'요청함',contacts:'거래처 정보',settings:'설정'};
 const A=window.api||{load:()=>JSON.parse(localStorage.getItem('ijo')||'null'),save:async d=>localStorage.setItem('ijo',JSON.stringify(d)),info:async()=>({file:'(브라우저)',backups:'-'}),openFolder:()=>{},saveFile:async()=>null,openFile:async()=>null};
 let orders=[],pv=null,data=[],cl=[],cur=new Date(),dcur=new Date(),ccur=new Date(),csel='',bt='sched',page='dash',dataVer=0; // dataVer: 저장·불러오기마다 +1 → 검색 색인 등 캐시를 다시 만듦
 const PR=['높음','보통','낮음'];
@@ -265,7 +265,7 @@ function ordLinks(l){const ids=new Set(l.map(o=>o.id)),keepNo=new Set(orders.fil
  (typeof owReqs!=='undefined'?owReqs:[]).forEach(r=>{if(ids.has(r.orderId)){R.ow.push(r);hit.add(r.orderId)}});
  return {R,n:hit.size}}
 async function ordDelete(l){if(!l.length)return false;const {R,n}=ordLinks(l),one=l.length===1;
- const T=[['sl','매출 관리','행'],['bl','청구서','줄'],['st','거래명세서','건'],['ow','외주작업의뢰서','건'],['wf','작업의뢰서·발주서 파일','개'],['ss','거래명세서 파일','개']].filter(([k])=>R[k].length).map(([k,t,u])=>`· ${t} ${R[k].length}${u}`);
+ const T=[['sl','매출 / 청구서','행'],['bl','청구서','줄'],['st','거래명세서','건'],['ow','외주작업의뢰서','건'],['wf','작업의뢰서·발주서 파일','개'],['ss','거래명세서 파일','개']].filter(([k])=>R[k].length).map(([k,t,u])=>`· ${t} ${R[k].length}${u}`);
  let all=false;
  if(!n){if(!await uiConfirm(one?`오더 ${l[0].no}을(를) 출고 내역과 함께 삭제할까요?`:`선택한 ${l.length}건을 삭제할까요?`,'삭제'))return false}
  else{const c=await uiChoice(`${one?`오더 ${l[0].no}은(는)`:`선택한 ${l.length}건 중 ${n}건은`} 다른 카테고리와 연동되어 있습니다.\n${T.join('\n')}${R.lk.length?`\n· 청구완료 청구서 ${R.lk.length}건은 그대로 둬요`:''}\n정말 삭제할까요?`,[{t:'개별 삭제'},{t:'일괄 삭제',c:'d'}]);if(c<0)return false;all=c===1}

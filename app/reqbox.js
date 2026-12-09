@@ -102,7 +102,7 @@ const RQ_H={
   if(!rqS(r.client)&&!rqS(r.orderNo))it.errors.push('row.client(거래처) 또는 row.orderNo(오더번호)가 필요합니다');
   if(r.date!=null&&r.date!=='')rqDate(r.date,'row.date(매출일)',it);else if(!Number.isInteger(rqN(r.year))||rqN(r.year)<2000||rqN(r.year)>2100)it.errors.push('row.date(매출일) 또는 row.year(연도)가 필요합니다');
   for(const k of ['unitPrice','qty','supply','total'])if(r[k]!=null&&r[k]!==''&&isNaN(rqN(r[k])))it.errors.push(`row.${k} '${r[k]}'이(가) 숫자가 아닙니다`);
-  it.summary=`매출 관리에 ${rqS(r.client)||rqS(r.orderNo)} 매출 1건을 추가합니다`;if(it.errors.length)return;
+  it.summary=`매출 / 청구서에 ${rqS(r.client)||rqS(r.orderNo)} 매출 1건을 추가합니다`;if(it.errors.length)return;
   const x={};RQ_SALES_KEYS.forEach(k=>{if(r[k]!=null)x[k]=['unitPrice','qty','supply','total','year'].includes(k)?rqN(r[k]):rqS(r[k])});const n=slNorm({...x,id:uid(),source:''});sales.push(n);
   it.diff=[['매출일 / 연도','',n.date||String(n.year)],['거래처','',n.client],['오더번호','',n.orderNo],['품목','',n.item],['아이템명','',n.fabric],['가공구분','',n.process],['색상','',n.color],['단가','',n.unitPrice?slWon(n.unitPrice):''],['수량','',n.qty?num(n.qty):''],['공급가액','',n.supply?slWon(n.supply):''],['총액(VAT)','',n.total?slWon(n.total):''],['메모','',n.memo]].filter(r=>r[2]!=='')},
  'production.attachFile'(a,it,ctx,req,P){const kind=a.kind==null||a.kind===''?'statement':String(a.kind),K=RQ_ATT_K[kind];
@@ -143,7 +143,7 @@ const RQ_H={
   for(const k of ['g','d','p1','p2','e','t','dS','p1S','p2S','m'])if(r[k]!=null&&r[k]!==''&&isNaN(rqN(r[k])))it.errors.push(`row.${k} '${r[k]}'이(가) 숫자가 아닙니다`);
   if(r.gCur!=null&&!['KRW','USD'].includes(r.gCur))it.errors.push("row.gCur는 'KRW' 또는 'USD'여야 합니다");
   for(const k of ['dS','p1S','p2S','m'])if(r[k]!=null&&r[k]!==''&&Math.abs(rqN(r[k]))>1)it.warns.push(`row.${k}=${r[k]}: 비율은 소수로 적습니다 (13% → 0.13). 100% 넘는 값이 맞는지 확인하세요`);
-  it.summary=`단가 관리에 ${[rqS(r.item)||rqS(r.code),rqS(r.color)].filter(Boolean).join(' ')} 단가 1건을 추가합니다`;if(it.errors.length)return;
+  it.summary=`단가 / 가공료에 ${[rqS(r.item)||rqS(r.code),rqS(r.color)].filter(Boolean).join(' ')} 단가 1건을 추가합니다`;if(it.errors.length)return;
   const x={};RQ_PRICE_KEYS.forEach(k=>{if(r[k]!=null)x[k]=r[k]});const n=prNorm({...x,id:uid()});n.example=false;n.src='';prices.push(n);const c=typeof prCalc==='function'?prCalc(n):null;
   it.diff=[['품목 / 부위','',[n.cat,n.part].filter(Boolean).join(' / ')],['CODE','',n.code],['ITEM','',n.item],['색상','',n.color],['폭','',n.width],['생지','',n.g?`${n.gV||'-'} ${n.gCur==='USD'?'$'+n.g:prW(n.g)+'원'}`:''],['염색','',n.d||n.dV?`${n.dV||'-'} ${prW(n.d)}원${n.dS!=null?' · 축 '+prPct(n.dS):''}`:''],['가공1','',n.p1||n.p1V?`${n.p1V||'-'} ${n.p1D} ${prW(n.p1)}원`:''],['가공2','',n.p2||n.p2V?`${n.p2V||'-'} ${n.p2D} ${prW(n.p2)}원`:''],['계산 결과','',c?`NET ${prW(c.net)}원/YD · OFFER ${prW(c.off)}원/YD`:'']].filter(r=>r[2]!=='')}};
 // 작업용 사본에서 실행 (미리보기·적용 공용). 호출하는 쪽에서 rqWork/rqRestore 로 감쌈

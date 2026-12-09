@@ -7,7 +7,7 @@ function gErrMsg(r){const c=r&&r.code;return c==='NOLOGIN'||c==='NOCLIENT'?'먼�
  c==='CANCEL'?'로그인을 취소했어요.':c==='DENIED_LOGIN'?'구글 로그인 화면에서 허용하지 않았어요.':'구글 드라이브 오류: '+(r&&r.msg||c||'')}
 const gShortId=id=>id.length>34?id.slice(0,14)+'…'+id.slice(-26):id;
 async function gRender(){const el=$('g_card');if(!el||!A.gStatus)return;const s=gSt=await A.gStatus();
- let h=`<h2>구글 계정 연결 <span class="muted" style="font-weight:normal">— 구글 드라이브의 엑셀·구글 시트를 단가·매출 관리에 바로 연결 (구글 드라이브 데스크톱 앱 없이)</span></h2>`;
+ let h=`<h2>구글 계정 연결 <span class="muted" style="font-weight:normal">— 구글 드라이브의 엑셀·구글 시트를 단가 / 가공료 · 매출 / 청구서에 바로 연결 (구글 드라이브 데스크톱 앱 없이)</span></h2>`;
  if(!s.enc)h+=`<p class="neg">이 PC에서는 암호화 저장을 쓸 수 없어서 구글 로그인을 사용할 수 없어요. (구글 드라이브 폴더의 파일 연결은 그대로 쓸 수 있어요)</p>`;
  else if(!s.hasClient||gEdit)h+=`<p class="muted" style="margin:0 0 10px">구글 클라우드 콘솔에서 직접 만든 OAuth 클라이언트(유형: 데스크톱 앱)의 Client ID와 Client Secret을 붙여 넣으세요. <a href="#" onclick="api.openExternal(G_GUIDE);return false">만드는 방법 보기</a></p>
   <div class="pcf" style="max-width:760px"><label>Client ID<input id="g_id" placeholder="숫자-영문….apps.googleusercontent.com" autocomplete="off" spellcheck="false"></label><label>Client Secret<input id="g_sec" type="password" autocomplete="off" spellcheck="false"></label></div>

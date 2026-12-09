@@ -107,4 +107,4 @@ Object.assign(RQ_H,{
    const ids=new Set(S.map(x=>x.id));F.lines=F.lines.filter(l=>!ids.has(l.id));blRefreeze(F);it.diff=[['되돌린 자동 줄','',S.length+'줄'],['청구서 총액','',blWon(blView(F.id).T.tot)]];it.table={head:['품명','오더','수량'],rows:S.map(x=>[x.item,x.orderNo||'-',num(+x.qty||0)])};return}
   const A=blAutoRefs(F.id),lid=x=>(blView(F.id).lines.find(l=>l.src==='auto'&&l.ref===x.ref)||{}).id,S=pick(A,lid);if(!S)return;if(!S.length){it.errors.push(`'${brName(F)}'에 제외할 자동 줄이 없습니다`);return}if(!brLockOk(F,a,it,'자동 줄 제외'))return;
   const t0=blView(F.id).T.tot;blExclPut(F,S,'del');it.diff=[['제외한 자동 줄','',S.length+'줄'],['청구서 총액',blWon(t0),blWon(blView(F.id).T.tot)]];it.table={head:['품명','오더','수량'],rows:S.map(x=>[x.item,x.orderNo||'-',num(+x.qty||0)])};
-  it.warns.push(`제외한 줄은 ${F.ym} 청구 · 누락 경고 · 미청구 알림에서 빠집니다 (매출 관리 · 생산 관리 데이터는 그대로). 되돌리려면 restore: true 또는 앱 목록의 '제외됨'`)}});
+  it.warns.push(`제외한 줄은 ${F.ym} 청구 · 누락 경고 · 미청구 알림에서 빠집니다 (매출 / 청구서 · 생산 관리 데이터는 그대로). 되돌리려면 restore: true 또는 앱 목록의 '제외됨'`)}});

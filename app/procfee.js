@@ -30,10 +30,10 @@ function pfRows(o){const M=pfMatch(o),S=M?pfSlots(M.p):[],used=new Set();let las
  return {M,R,tot:R.reduce((s,r)=>s+(r.amt||0),0),any:R.some(r=>r.amt!=null)}}
 const pfP=v=>{if(v==null)return '';const r=Math.round(v*100)/100;return r.toLocaleString('ko-KR',{maximumFractionDigits:2})};
 function feeCard(o){const F=pfRows(o),M=F.M,u=esc(o.unit||'YD');
-  const src=M?(M.how==='ono'?`단가 관리 · 오더번호 일치${M.n>1?` (${M.n}건 중 색상·아이템명이 맞는 행)`:''}: ${prLabel(M.p)}`:`추정: 단가 관리에 이 오더번호가 없어 ITEM이 같은 행으로 찾음 (${prLabel(M.p)}) — 단가 관리 항목에 오더번호를 넣으면 정확해요`)
-  :`단가 관리에서 오더번호 ${o.no}를 찾지 못했어요 — 단가를 직접 넣거나 단가 관리 항목에 오더번호를 넣으세요`;
- const btn=M?`<button style="float:right" onclick="prOpen('${M.p.id}')" title="${esc(src)}">단가 열기</button>`:`<button style="float:right" onclick="pfNewPrice('${o.id}')" title="${esc(src)} · 이 오더번호로 단가 관리에 새 단가 추가">+ 단가 연결</button>`;
- const row=r=>{const p=r.p,ttl=r.man!=null?`직접 넣은 단가${r.ap!=null?` (자동 ${pfP(r.ap)}원)`:''} — 비우면 자동`:r.a&&r.ap!=null?`단가 관리 ${r.a.slot.l} 칸${r.a.slot.v?' · '+r.a.slot.v:''} (${r.a.how} 기준)`:'단가 없음 — 직접 입력';
+  const src=M?(M.how==='ono'?`단가 / 가공료 · 오더번호 일치${M.n>1?` (${M.n}건 중 색상·아이템명이 맞는 행)`:''}: ${prLabel(M.p)}`:`추정: 단가 / 가공료에 이 오더번호가 없어 ITEM이 같은 행으로 찾음 (${prLabel(M.p)}) — 단가 / 가공료 항목에 오더번호를 넣으면 정확해요`)
+  :`단가 / 가공료에서 오더번호 ${o.no}를 찾지 못했어요 — 단가를 직접 넣거나 단가 / 가공료 항목에 오더번호를 넣으세요`;
+ const btn=M?`<button style="float:right" onclick="prOpen('${M.p.id}')" title="${esc(src)}">단가 열기</button>`:`<button style="float:right" onclick="pfNewPrice('${o.id}')" title="${esc(src)} · 이 오더번호로 단가 / 가공료에 새 단가 추가">+ 단가 연결</button>`;
+ const row=r=>{const p=r.p,ttl=r.man!=null?`직접 넣은 단가${r.ap!=null?` (자동 ${pfP(r.ap)}원)`:''} — 비우면 자동`:r.a&&r.ap!=null?`단가 / 가공료 ${r.a.slot.l} 칸${r.a.slot.v?' · '+r.a.slot.v:''} (${r.a.how} 기준)`:'단가 없음 — 직접 입력';
   const est=r.man==null&&r.ap!=null&&M&&M.how==='item';
   return `<tr><td${p.vendor?` title="${esc(p.vendor)}"`:''}>${esc(p.name)||'(공정명 없음)'}</td><td class="n">${num(r.qty)}</td>
   <td class="n pfc" title="${esc(ttl)}">${r.man!=null?'<small class="pfm">수동</small>':est?`<small class="pfm" title="${esc(src)}">추정</small>`:''}<input class="pfi${r.man!=null?' man':''}" data-pf="${p.id}" inputmode="decimal" value="${r.price!=null?pfP(r.price):''}" placeholder="-" onchange="pfSet('${o.id}','${p.id}',this.value)" onkeydown="if(event.key==='Enter'&&!event.isComposing)this.blur()"></td>

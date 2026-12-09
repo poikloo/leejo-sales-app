@@ -96,7 +96,7 @@ async function slCSV(){const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"',h=['�
  const p=await A.saveFile(`매출관리_${stamp()}.csv`,'\uFEFF'+[h.map(q).join(','),...rows.map(r=>r.map(q).join(','))].join('\r\n'));if(p)toast('내보내기 완료: '+p)}
 // ---- 대시보드 위젯 ----
 function slDashW(){const e=$('dbsales');if(!e)return;const t=new Date(),ym=dbYm(t),y=t.getFullYear(),V=sales.filter(x=>slOk(x,'total')),m=V.filter(x=>x.date.startsWith(ym)),yy=V.filter(x=>x.year===y),S=a=>a.reduce((s,x)=>s+x.total,0);
- e.innerHTML=`<div style="display:flex;align-items:center;gap:8px;margin-bottom:6px"><h2 style="margin:0">매출</h2><span class="muted" style="font-size:12px">총액(VAT포함)</span><span style="flex:1"></span><button style="font-size:12px;padding:2px 8px" onclick="go('sales')">매출 관리 ›</button></div>
+ e.innerHTML=`<div style="display:flex;align-items:center;gap:8px;margin-bottom:6px"><h2 style="margin:0">매출</h2><span class="muted" style="font-size:12px">총액(VAT포함)</span><span style="flex:1"></span><button style="font-size:12px;padding:2px 8px" onclick="go('sales')">매출 / 청구서 ›</button></div>
  <div class="slw"><div><div class="muted">이번 달 (${t.getMonth()+1}월)</div><b>${slWon(S(m))}원</b><small class="muted">${m.length}건</small></div><div><div class="muted">올해 (${y}년)</div><b>${slWon(S(yy))}원</b><small class="muted">${yy.length}건 · 약 ${(S(yy)/1e8).toFixed(1)}억원</small></div></div>`}
 // ---- 엑셀 가져오기 ----
 let siBook=null,siSh=0,siHdr=0,siMap={},siName='';
