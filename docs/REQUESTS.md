@@ -596,6 +596,86 @@ Grok Bot 같은 외부 도우미가 **JSON 파일**을 정해진 폴더에 넣�
   "set": { "date": "2025-10-26", "memo": "(예시) 날짜 보정" } }
 ```
 
+### 3.18 재고 — `stock.update` · `stock.addRow`
+
+재고 카테고리의 행을 요청함으로 고치거나 추가합니다. **삭제는 요청으로 할 수 없습니다** (삭제 타입 없음). 적용하면 앱에서 직접 고친 것과 같고, 목록이 바뀌면 재고 화면의 **수정 일시**가 적용한 날(오늘)로 바뀌며, Ctrl+Z로 되돌릴 수 있습니다. 적용 전 자동 백업은 다른 요청과 같습니다.
+
+재고 한 행의 항목 (요청·스냅샷의 바깥 이름 → 앱 화면의 칸):
+
+| 항목 | 칸 | 비고 |
+|---|---|---|
+| `orderNo` | 오더번호 | 앱 안에서는 `ono`로 저장되지만 요청·스냅샷에서는 항상 `orderNo`. 빈 행도 있습니다 |
+| `name` · `name2` | 품명 · 품명2 | |
+| `fabric` | 원단명 | |
+| `color` | 색상 | |
+| `qty` | 재고량 | 숫자(`"1,200"` 같은 숫자 문자열도 됨). `""`은 비움. 숫자가 아니면 오류 |
+| `unit` | 단위 | |
+| `place` | 보관장소 | |
+| `memo` | 비고 | |
+
+글자 항목은 문자열(숫자도 글자로 받음)이어야 하고 앞뒤 공백은 지웁니다. `null`·배열·객체는 오류입니다. 칸을 비우려면 `""`을 적으세요.
+
+#### `stock.update` — 기존 재고 행 고치기
+
+한 동작에 **여러 행**을 `rows`로 넣을 수 있고, 한 행만이면 `rows` 없이 짧게 적어도 됩니다. 각 행은 *대상 찾기* + `set`(바꿀 값)입니다.
+
+| 필드 | 필수 | 설명 |
+|---|---|---|
+| `rows` | 택1 | 행 목록 `[{ id 또는 orderNo(+조건), set }, …]` (500행까지). 짧은 형식과 함께 쓸 수 없습니다 |
+| `id` | 택1 | 재고 행 `id` (스냅샷 `stock[].id`). **오더번호가 빈 행은 `id`로** 지정하세요 |
+| `orderNo` | 택1 | 오더번호로 찾기 |
+| `match` | | 추가 조건 `{orderNo, name, name2, fabric, color, qty, unit, place, memo}` — 적은 항목만 비교. `name` 등은 행 안에 바로 적어도 같습니다 |
+| `set` | ✔ | 바꿀 항목 `{orderNo, name, name2, fabric, color, qty, unit, place, memo}` 중 하나 이상 (오더번호도 바꿀 수 있음) |
+
+대상 찾기 규칙:
+- `id`가 있으면 그 행. 조건(`orderNo`·`match`)도 같이 적으면 그 행이 조건과 맞아야 합니다 (아니면 오류).
+- `id`가 없으면 `orderNo`(+`match`/품명 등)와 **정확히 같은**(앞뒤 공백만 무시) 행을 찾습니다. 부분 일치는 하지 않습니다. `orderNo: ""`은 오더번호가 빈 행을 뜻합니다.
+- 없거나 **둘 이상이면 오류**입니다 (카드에 후보 행과 `id`가 나옵니다) — 품명·품명2·원단명·색상 등을 더하거나 `id`를 쓰세요.
+- 한 동작의 여러 행은 모두 **적용 전 상태** 기준으로 찾습니다 (앞 행의 오더번호를 바꿔도 뒤 행 찾기에 영향 없음).
+- **한 행이라도 오류면 그 요청은 적용되지 않습니다** (카드의 [적용]이 꺼짐). 같은 행을 한 요청에서 두 번 고치면 오류입니다.
+- `set`에 바꿀 항목이 없거나, `qty`가 숫자가 아니면 오류. `set`의 모르는 항목은 경고(무시). 행·`match`의 모르는 항목은 대상 조건 오타일 수 있어 **오류**입니다.
+- 이미 같은 값이면 ⚠ "바뀌는 것이 없어요"(적용은 됩니다).
+
+카드에는 대상 행마다 9칸이 표로 나오고, 바뀌는 칸은 `이전 → 이후`로 보입니다. ✎ 수정으로 찾는 조건과 바꿀 값을 카드에서 고칠 수 있습니다.
+
+```json
+{ "type": "stock.update",
+  "id": "m3k9x2ab",
+  "set": { "orderNo": "26-0101" } }
+```
+
+```json
+{ "type": "stock.update",
+  "orderNo": "M26-0102",
+  "match": { "name": "(예시)배낭", "color": "올리브" },
+  "set": { "orderNo": "26-0102", "qty": 900 } }
+```
+
+여러 행 (예시: 오더번호에서 `M` 글자 지우기 — 스냅샷 `stock[]`에서 `orderNo`에 `M`이 있는 행을 골라 `id`로 지정):
+
+```json
+{ "type": "stock.update",
+  "rows": [
+    { "id": "m3k9x2ab", "set": { "orderNo": "26-0101" } },
+    { "id": "m3k9x2ac", "set": { "orderNo": "26-0102" } },
+    { "orderNo": "M26-0103", "name": "(예시)천막", "set": { "orderNo": "26-0103", "place": "(예시)창고C" } } ] }
+```
+
+#### `stock.addRow` — 재고 행 추가
+
+| 필드 | 필수 | 설명 |
+|---|---|---|
+| `row` | 택1 | 한 행 `{orderNo, name, name2, fabric, color, qty, unit, place, memo}` (쓴 항목만) |
+| `rows` | 택1 | 여러 행 목록 (500행까지) |
+
+행마다 `unit`을 뺀 항목 중 하나는 비어 있지 않아야 합니다 (빈 행은 오류). `qty`가 숫자가 아니면 오류, 모르는 항목은 경고. 쓰지 않은 항목은 빈 칸이며 `unit`도 자동으로 채우지 않으니 필요하면 적으세요. 완전히 같은 행이 이미 있으면 ⚠(추가는 됩니다). 새 행은 목록 맨 아래에 붙고 `id`는 앱이 만듭니다.
+
+```json
+{ "type": "stock.addRow",
+  "row": { "orderNo": "26-0900", "name": "(예시)신규", "name2": "안감", "fabric": "(예시) 원단 N",
+           "color": "남색", "qty": 3000, "unit": "YD", "place": "(예시)창고C", "memo": "(예시) 추가" } }
+```
+
 ## 4. 전체 예시 파일
 
 `2026-10-28_001_new-order.json`:
@@ -640,6 +720,7 @@ Grok Bot 같은 외부 도우미가 **JSON 파일**을 정해진 폴더에 넣�
 - 거래명세서의 공급받는자 정보(등록번호·주소)는 요청으로 만들지 않습니다 — 상호만 넣고 ⚠로 알려 줍니다. (거래처 정보의 명함은 3.15 `contact.*`로)
 - 오더 삭제·공정 삭제·출고 수정/삭제, 거래명세서 수정은 아직 요청으로 할 수 없습니다.
 - 첨부(`production.attachFile`)는 파일을 추가만 합니다. 첨부 삭제는 요청으로 할 수 없고, `replace: true`일 때만 기존 거래명세서 파일을 바꿉니다.
+- 재고(3.18)는 행 수정·추가만 됩니다. 재고 행 삭제는 요청으로 할 수 없습니다.
 - 백업은 적용 직전 디스크의 `data.json` 기준입니다.
 
 ## 7. Lookup snapshot (조회용 스냅샷, 읽기 전용)
@@ -664,8 +745,8 @@ Grok Bot 같은 외부 도우미가 **JSON 파일**을 정해진 폴더에 넣�
 | `generatedAt` | 만든 시각 (ISO 8601, UTC) |
 | `readOnly` | 항상 `true` |
 | `priceSettings` | 단가 계산 설정: `fx` 환율(USD→KRW), `yd2m`(0.9144), `vat`(0.1), `defaultDyeShrink`/`defaultProc1Shrink`/`defaultProc2Shrink`/`defaultMargin` (비율, 0.05 = 5%) |
-| `counts` | 각 목록의 건수 |
-| `prices` `sales` `orders` `statements` `testReports` `contacts` `qualityStandards` `bills` `receivables` | 아래 표 |
+| `counts` | 각 목록의 건수 (`stock` 포함) |
+| `prices` `sales` `orders` `statements` `testReports` `contacts` `qualityStandards` `bills` `receivables` `stock` | 아래 표 |
 
 ### `prices[]` — 단가 / 가공료 (YD당, 원)
 
@@ -723,3 +804,11 @@ Grok Bot 같은 외부 도우미가 **JSON 파일**을 정해진 폴더에 넣�
 청구완료 청구서의 미수는 `bills[]`(및 `pays`)를 보세요. 이 목록은 예전에 직접 적은 미수금만 있습니다.
 
 `id`(요청의 `receivable.addPay` · `receivable.updatePay` `id`로 사용) `client` `date`(계산서일자) `item` `qty`(없으면 `null`) `unit` `total`(부가세 포함) `paid` `balance` `status`(미입금/부분입금/입금완료) `memo` `pays[]{id,date,amount,memo}`(`id`는 `receivable.updatePay`의 `payId`. `date`가 `""`이면 입금일 미상) `created`
+
+### `stock[]` — 재고
+
+재고 카테고리의 행 (엑셀 '가공지재고' 현황표와 같은 9칸). 요청 `stock.update`의 `id`로 쓰세요.
+
+`id` `orderNo`(오더번호 — 앱 안의 이름은 `ono`, 여기서는 항상 `orderNo`. 빈 행은 `""`) `name`(품명) `name2`(품명2) `fabric`(원단명) `color`(색상) `qty`(재고량 — 숫자, 비어 있으면 `null`) `unit`(단위) `place`(보관장소) `memo`(비고) `example`(앱의 (예시) 행이면 `true`, 보통 `false`) `search`
+
+최상위 `stockUpdated`는 재고 화면의 수정 일시(`"YYYY-MM-DD"`, 없으면 `""`)입니다.

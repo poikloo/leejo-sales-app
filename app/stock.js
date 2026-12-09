@@ -7,7 +7,7 @@ const STK_C=[['ono','오더번호'],['name','품명'],['name2','품명2'],['fabr
 const stkS=v=>String(v??'').replace(/\u3000/g,' ').trim();
 const stkNum=v=>{if(v==null||v==='')return '';if(typeof v==='number')return isFinite(v)?v:'';const s=String(v).replace(/[,\s]/g,'');if(s==='')return '';const n=+s;return isFinite(n)?n:stkS(v)};
 const stkQ=v=>typeof v==='number'?v.toLocaleString('ko-KR',{maximumFractionDigits:3}):stkS(v);
-function stkNorm(x){const o={id:String(x.id||uid())};STK_C.forEach(([k])=>o[k]=k==='qty'?stkNum(x.qty):stkS(x[k]));return o}
+function stkNorm(x){const o={id:String(x.id||uid())};STK_C.forEach(([k])=>o[k]=k==='qty'?stkNum(x.qty):stkS(x[k]));if(x.example===true)o.example=true;return o} // example:true 는 (예시) 행 표시 — 조회용 파일에서 구분 (없으면 키 없음)
 function stkLoad(r){const o=r&&!Array.isArray(r)?r:{};stock=(Array.isArray(o.stock)?o.stock:[]).filter(x=>x&&typeof x==='object').map(stkNorm);
  stockUpdated=/^\d{4}-\d{2}-\d{2}$/.test(String(o.stockUpdated||''))?o.stockUpdated:''}
 const stkPayload=()=>({stock,stockUpdated});

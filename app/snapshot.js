@@ -32,18 +32,20 @@ function snapBuild(){
   search:snapS([x.name,x.lab,x.no,x.result,x.fail,x.memo])}));
  const CT=contacts.map(c=>({id:c.id,company:c.company,name:c.name,team:c.team,title:c.title,email:c.email,web:c.web,addrs:c.addrs,tels:c.tels,faxes:c.faxes,mobiles:c.mobiles,memo:c.memo,cards:(c.cards||[]).map(f=>f.name),hasCard:!!(c.cards||[]).length,cardCount:(c.cards||[]).length,businessReg:(brOf(c.company)||{}).name||'',example:!!c.example,
   search:snapS([c.company,c.name,c.team,c.title,c.email,c.memo,...c.tels,...c.mobiles])}));
+ const SK=stock.map(x=>({id:x.id,orderNo:x.ono,name:x.name,name2:x.name2,fabric:x.fabric,color:x.color,qty:x.qty===''?null:x.qty,unit:x.unit,place:x.place,memo:x.memo,example:x.example===true,
+  search:snapS([x.ono,x.name,x.name2,x.fabric,x.color,x.unit,x.place,x.memo])}));
  const QS=typeof qsSnap==='function'?qsSnap():[];
  const BL=typeof blSnap==='function'?blSnap():[];
  const UB=typeof ubSnap==='function'?ubSnap():[];
  return {schema:SNAP_SCHEMA,app:'ijo-sales',appVersion:appVer,generatedAt:new Date().toISOString(),readOnly:true,
   priceSettings:{fx:S.fx,yd2m:S.yd2m,vat:S.vat,defaultDyeShrink:S.dye,defaultProc1Shrink:S.g1,defaultProc2Shrink:S.g2,defaultMargin:S.margin},
-  counts:{prices:P.length,sales:SL.length,orders:O.length,statements:ST.length,testReports:TR.length,contacts:CT.length,qualityStandards:QS.length,bills:BL.length,receivables:UB.length},
-  prices:P,sales:SL,orders:O,statements:ST,testReports:TR,contacts:CT,qualityStandards:QS,bills:BL,receivables:UB}}
+  counts:{prices:P.length,sales:SL.length,orders:O.length,statements:ST.length,testReports:TR.length,contacts:CT.length,qualityStandards:QS.length,bills:BL.length,receivables:UB.length,stock:SK.length},
+  prices:P,sales:SL,orders:O,statements:ST,testReports:TR,contacts:CT,qualityStandards:QS,bills:BL,receivables:UB,stock:SK,stockUpdated}}
 async function snapWrite(){snapT=0;if(!snapOn||!A.snapWrite)return;try{const r=await A.snapWrite(JSON.stringify(snapBuild(),null,1));snapLast=r&&r.mtime||'';snapErr=''}catch(e){snapErr=String(e&&e.message||e)}if(page==='settings')snapSettings()}
 function snapSched(){if(!snapOn||!A.snapWrite)return;clearTimeout(snapT);snapT=setTimeout(snapWrite,2000)}
 async function snapToggle(v){snapOn=!!v;save();if(!snapOn){clearTimeout(snapT);snapT=0;try{await A.snapDelete()}catch(e){}snapLast='';toast('조회용 파일을 삭제했어요')}else{await snapWrite();toast('조회용 파일을 만들었어요')}snapSettings()}
 async function snapInit(){try{const i=await A.info();appVer=i&&i.version||''}catch(e){}if(!A.snapWrite)return;if(snapOn)snapWrite();else A.snapDelete().catch(()=>{})}
 function snapSettings(){const el=$('snap_card');if(!el)return;const d=snapLast?new Date(snapLast):null,t=d?ymd(d)+' '+d.toTimeString().slice(0,8):'-';
- el.innerHTML=`<h2>조회용 파일 (Grok Bot 조회)</h2><p class="muted" style="margin:0 0 8px">켜 두면 단가·매출·생산·거래명세서·TEST REPORT·품질 기준·거래처·청구서·미수금 정보를 읽기 전용 파일(requests\\snapshot\\snapshot.json)로 저장해, Grok Bot이 "○○ 원단의 NET단가와 가공료" 같은 질문에 답할 수 있어요. 비밀번호·토큰·설정은 들어가지 않아요.</p>
+ el.innerHTML=`<h2>조회용 파일 (Grok Bot 조회)</h2><p class="muted" style="margin:0 0 8px">켜 두면 단가·매출·생산·거래명세서·TEST REPORT·품질 기준·거래처·청구서·미수금·재고 정보를 읽기 전용 파일(requests\\snapshot\\snapshot.json)로 저장해, Grok Bot이 "○○ 원단의 NET단가와 가공료" 같은 질문에 답할 수 있어요. 비밀번호·토큰·설정은 들어가지 않아요.</p>
  <label style="display:flex;align-items:center;gap:8px;font-weight:600"><input type="checkbox" id="snap_on" ${snapOn?'checked':''} onchange="snapToggle(this.checked)"> 조회용 파일 만들기 (Grok Bot 조회)</label>
  <div class="rqbar" style="margin-top:8px"><span class="muted">마지막 저장</span><b>${snapOn?esc(t):'꺼짐'}</b>${snapErr?`<span class="neg">오류: ${esc(snapErr)}</span>`:''}<span style="flex:1"></span><button onclick="A.snapOpenFolder()"${A.snapOpenFolder?'':' disabled'}>폴더 열기</button>${snapOn?'<button onclick="snapWrite().then(()=>toast(\'조회용 파일을 다시 만들었어요\'))">지금 만들기</button>':''}</div>`}
