@@ -8,6 +8,8 @@ contextBridge.exposeInMainWorld('api',{
   openFile:()=>ipcRenderer.invoke('openFile'),
   ordImportPick:()=>ipcRenderer.invoke('ordImportPick'),
   priceImportPick:()=>ipcRenderer.invoke('priceImportPick'),
+  stockImportPick:()=>ipcRenderer.invoke('stockImportPick'),
+  stockXlsx:(d,n)=>ipcRenderer.invoke('stockXlsx',d,n),
   salesImportPick:()=>ipcRenderer.invoke('salesImportPick'),
   ctImportPick:()=>ipcRenderer.invoke('ctImportPick'),
   trImportPick:()=>ipcRenderer.invoke('trImportPick'),

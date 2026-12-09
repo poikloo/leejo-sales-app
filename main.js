@@ -334,6 +334,24 @@ async function salesBook(f){if(/\.csv$/i.test(f))return {sheets:[{name:'CSV',row
   const ExcelJS=require('exceljs');const wb=new ExcelJS.Workbook();await wb.xlsx.readFile(f);
   const p2=n=>String(n).padStart(2,'0'),cv=v=>{if(v==null)return '';if(v instanceof Date)return `${v.getUTCFullYear()}-${p2(v.getUTCMonth()+1)}-${p2(v.getUTCDate())}`;if(typeof v==='object'){if('result' in v)return v.result&&typeof v.result==='object'&&v.result.error?'':cv(v.result);if(v.formula||v.sharedFormula)return '';if(v.richText)return v.richText.map(x=>x.text).join('');if('text' in v)return String(v.text);return ''}return String(v)};
   const sheets=wb.worksheets.map(ws=>{const rows=[];ws.eachRow({includeEmpty:false},row=>{const a=[];for(let i=1;i<=ws.columnCount;i++)a.push(cv(row.getCell(i).value).trim());rows.push(a)});return {name:ws.name,rows}});return {sheets}}
+// 재고 엑셀 가져오기: 모든 시트를 행 배열로 (숫자 칸은 숫자 그대로, 빈 행도 자리 유지)
+ipcMain.handle('stockImportPick',async()=>{let f=process.env.IJO_STOCK_XLSX;if(!f){const r=await dialog.showOpenDialog(win,{filters:[{name:'Excel',extensions:['xlsx']}],properties:['openFile']});if(r.canceled||!r.filePaths[0])return null;f=r.filePaths[0]}
+  const ExcelJS=require('exceljs');const wb=new ExcelJS.Workbook();await wb.xlsx.readFile(f);
+  const cv=v=>{if(v==null)return '';if(typeof v==='number')return v;if(v instanceof Date)return v.toISOString().slice(0,10);if(typeof v==='object'){if('result' in v)return v.result&&typeof v.result==='object'&&v.result.error?'':cv(v.result);if(v.formula||v.sharedFormula)return '';if(v.richText)return v.richText.map(x=>x.text).join('');if('text' in v)return String(v.text);return ''}return String(v)};
+  const sheets=wb.worksheets.map(ws=>{const rows=[];for(let i=1;i<=ws.rowCount;i++){const row=ws.getRow(i),a=[];for(let j=1;j<=Math.max(12,ws.columnCount);j++){const v=cv(row.getCell(j).value);a.push(typeof v==='number'?v:String(v).replace(/\u3000/g,' ').trim())}rows.push(a)}return {name:ws.name,rows}});
+  return {name:path.basename(f),sheets}});
+// 재고 엑셀 저장: 현황표와 같은 배치 (A열 여백, B~J 9칸, B1 제목, J2 수정 일시, 4행 머리글)
+ipcMain.handle('stockXlsx',async(e,d,name)=>{const ExcelJS=require('exceljs');const wb=new ExcelJS.Workbook(),ws=wb.addWorksheet('가공지재고');d=d||{};
+  ws.columns=[2.2,21.7,21.5,15.6,60.2,16.9,12.4,7,19.6,27].map(w=>({width:w}));
+  const F={name:'돋움',size:11},thin={style:'thin'},B={top:thin,left:thin,bottom:thin,right:thin},NF='#,##0.###';
+  ws.mergeCells('B1:J1');const t=ws.getCell('B1');t.value='재고 현황표';t.font={name:'돋움',size:20,bold:true};t.alignment={horizontal:'center',vertical:'middle'};ws.getRow(1).height=36;
+  const u=ws.getCell('J2');if(d.updated)u.value='수정 일시: '+d.updated;u.font={name:'돋움',size:12};u.alignment={horizontal:'right',vertical:'middle'};ws.getRow(2).height=25.8;
+  const H=['오더번호','품명','품명2','원단명','색상','재고량','단위','보관장소','비고'],hr=4;
+  H.forEach((h,i)=>{const c=ws.getCell(hr,i+2);c.value=h;c.font={...F,size:12,bold:true};c.alignment={horizontal:'center',vertical:'middle'};c.border={...B,bottom:{style:'medium'}};c.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFF2F2F2'}}});
+  (d.rows||[]).forEach((r,k)=>{r.forEach((v,i)=>{const c=ws.getCell(hr+1+k,i+2);c.value=v===''||v==null?null:v;c.font=F;c.border=B;c.alignment={vertical:'middle',horizontal:i===5||i===6?'center':undefined,wrapText:true};if(i===5&&typeof v==='number')c.numFmt=NF})});
+  ws.views=[{state:'frozen',ySplit:hr}];
+  let p=process.env.IJO_SHOT&&process.env.IJO_SAVEAS?process.env.IJO_SAVEAS:null;if(!p){const rr=await dialog.showSaveDialog(dlgParent(e),{defaultPath:path.join(app.getPath('documents'),path.basename(String(name||'재고.xlsx'))),filters:[{name:'Excel',extensions:['xlsx']}]});if(rr.canceled)return null;p=rr.filePath}
+  await wb.xlsx.writeFile(p);return p});
 ipcMain.handle('priceImportPick',async()=>{let f=process.env.IJO_PRICE_XLSX;if(!f){const r=await dialog.showOpenDialog(win,{filters:[{name:'Excel',extensions:['xlsx']}],properties:['openFile']});if(r.canceled||!r.filePaths[0])return null;f=r.filePaths[0]}
   return {name:path.basename(f),...await priceBook(f)}});
 async function priceBook(f){const ExcelJS=require('exceljs');const wb=new ExcelJS.Workbook();await wb.xlsx.readFile(f);
