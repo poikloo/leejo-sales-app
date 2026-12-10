@@ -103,10 +103,11 @@ function tfInfo(sel,ds,L,tot){const M=tfMonths(),scope=sel?ds.flatMap(d=>d.rows.
  <div class="tfbar"><input class="tfttl" value="${esc(title)}" oninput="tfTitle(this)" onchange="tfSave()" title="엑셀 제목"><button class="p" onclick="tfXlsx()">새 엑셀 저장</button><button onclick="tfAppend()">기존 엑셀에 시트 추가</button>${un?`<button onclick="tfAddUn()">미등록 건 성적서 추가</button>`:''}${sel?`<button class="del" onclick="tfDelMon()">월 삭제</button>`:''}</div>`}
 // 합계 줄만 다시 그림 (고치는 중인 칸은 그대로)
 function tfBar(){const M=tfMonths(),sel=tfSel(M),L=tfList(M,sel),el=$('tfsum');if(!el)return;const t=document.createElement('div');t.innerHTML=tfInfo(sel,sel?M.find(m=>m.k===sel).ds:[],L,sel?M.find(m=>m.k===sel).ds.reduce((s,d)=>s+d.rows.length,0):M.reduce((s,m)=>s+m.n,0));el.innerHTML=t.querySelector('.sum').innerHTML}
-function tfSetMon(v){tfMon=v;if(v){const rg=TRFEE.monthRange(v);tfFrom=rg.from;tfTo=rg.to}else{tfFrom='';tfTo=''}tfRangeTitle=''}
+// 월(청구서 묶음)을 고르면 날짜 칸은 비워 둠 — 결과 발행 달로 청구하므로 묶음 안에는 이전 달에 접수한 행도 있음. 날짜 기간은 사용자가 달력으로 직접 넣었을 때만 접수일로 거름
+function tfSetMon(v){tfMon=v;tfFrom='';tfTo='';tfRangeTitle=''}
 function tfPickMon(v){tfSetMon(v);tfRender();tfEnter(false)}
 function tfPickRange(){tfFrom=$('tff')?$('tff').value:'';tfTo=$('tft')?$('tft').value:'';
- if(tfFrom&&tfTo&&tfFrom>tfTo){const x=tfFrom;tfFrom=tfTo;tfTo=x}const mon=tfFullMon(tfFrom,tfTo);tfMon=mon&&tfMonths().some(m=>m.k===mon)?mon:'';tfRangeTitle='';tfRender()}
+ if(tfFrom&&tfTo&&tfFrom>tfTo){const x=tfFrom;tfFrom=tfTo;tfTo=x}tfMon='';tfRangeTitle='';tfRender()}// 달력 기간은 묶음과 별개: 모든 묶음에서 접수일이 그 기간인 행
 function tfClearDates(){tfSetMon('');tfRender()}
 function trSetTab(t){trTab=t;render();if(t==='fee')requestAnimationFrame(()=>requestAnimationFrame(()=>{if(trTab==='fee')tfEnter(true)}))}// 연결 다시 확인은 목록이 그려진 다음에
 function trfeeOpen(){trSetTab('fee')}
