@@ -5,7 +5,9 @@ function crLoad(r){colWidths=(r&&r.colWidths&&typeof r.colWidths==='object')?r.c
  // v1.7.0 이전 생산 관리 넓이(10칸) → 선택 칸(30px) 앞에 붙여 'prod2'로 옮김
  const o=colWidths.prod;if(Array.isArray(o)){if(o.length===10&&!colWidths.prod2)colWidths.prod2=[30,...o];delete colWidths.prod}
  // v1.7.5: 생산 관리 '오더 완료' 뒤에 '재고' 칸(76px) 추가 → 저장된 11칸 넓이에 끼워 넣음
- if(Array.isArray(colWidths.prod2)&&colWidths.prod2.length===11)colWidths.prod2.splice(10,0,76)}
+ if(Array.isArray(colWidths.prod2)&&colWidths.prod2.length===11)colWidths.prod2.splice(10,0,76)
+ // 분석료 정리: '월/접수일' 칸(66px) 하나를 '접수일'·'결과발행일'(96px) 두 칸으로 → 저장된 10칸 넓이의 첫 칸을 두 칸으로 바꿈
+ if(Array.isArray(colWidths.trfee)&&colWidths.trfee.length===10)colWidths.trfee.splice(0,1,96,96)}
 function crPayload(){return {colWidths}}
 function crImport(r){crLoad(r);if(r&&r.listSort)lsLoad(r);document.querySelectorAll('table[data-rz]').forEach(crApply)}
 function crCols(t){return [...t.querySelectorAll('colgroup col')]}

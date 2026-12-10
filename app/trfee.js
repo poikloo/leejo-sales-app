@@ -71,20 +71,25 @@ function tfYmPick(btn,y){if(tfYp&&y==null){tfYmPickClose();return}const M=tfMont
  if(!tfYp){tfYp=document.createElement('div');tfYp.id='tfymp';document.body.appendChild(tfYp);document.addEventListener('mousedown',tfYmOut,true);document.addEventListener('keydown',tfYmKey,true)}
  const r=(btn||$('tfym_btn')).getBoundingClientRect();tfYp.style.left=r.left+'px';tfYp.style.top=(r.bottom+4)+'px';
  tfYp.innerHTML=`<div class="ypy"><button onclick="tfYmPick(null,${y-1})" title="이전 해">‹</button><b>${y}년</b><button onclick="tfYmPick(null,${y+1})" title="다음 해">›</button></div><div class="ypg">${Array.from({length:12},(_,i)=>{const k=y+'.'+String(i+1).padStart(2,'0');return `<button class="${k===sel?'on':''}" onclick="tfYmPickClose();tfPickMon('${k}')">${i+1}월${has.has(i+1)?'<i></i>':''}</button>`}).join('')}</div><div class="ypf"><span class="muted"><span class="dot">●</span> 분석료 내역 있음</span><button class="${sel===''&&!tfHasRange()?'on':''}" onclick="tfYmPickClose();tfSetMon('');tfRender()">전체 월</button></div>`}
+// 접수일: 직접 고친 값 → 분석료 행 날짜(청구서 PDF 접수일자) → 연결된 성적서 접수일 → 그 달 1일
+function tfRecvV(r,t,mon){if(r.ed&&r.ed.date)return String(r.date||'').slice(0,10);const d=String(r.date||(t&&t.recv)||'').slice(0,10);if(/^\d{4}-\d{2}-\d{2}$/.test(d))return d;return ''}
+// 결과발행일(성적서 발행일 = 완료일): 직접 고친 값 → 연결된 성적서 완료일 → 빈칸
+function tfDoneV(r,t){if(r.ed&&r.ed.done)return String(r.done||'').slice(0,10);return t&&t.done?String(t.done).slice(0,10):''}
+const tfDateIn=(d,i,k,v,ed)=>`<input type="text" inputmode="numeric" placeholder="" class="dtin${ed?' ed':''}" data-d="${d}" data-i="${i}" data-k="${k}" value="${esc(v||'')}" onchange="tfDateSet(this)" title="${k==='done'?'결과발행일 (연결된 성적서의 완료일 · 직접 고칠 수 있음)':'접수일'}">`;
+function tfDateSet(el){const [d,r]=tfRef(el);if(!r)return;const k=el.dataset.k;const v=el.value.trim();if(v){const n=trDate(v);if(!/^\d{4}-\d{2}-\d{2}$/.test(n)){uiAlert('날짜는 2026-11-03 처럼 입력해 주세요.');el.value=k==='done'?tfDoneV(r,r.mid&&trs.find(x=>x.id===r.mid)):tfRecvV(r,r.mid&&trs.find(x=>x.id===r.mid));return}el.value=n}r[k]=el.value;(r.ed||(r.ed={}))[k]=1;el.classList.add('ed');d.updated=now();save();if(k==='date')tfRender()}
 function tfSyncDates(){if($('tff'))$('tff').value=tfFrom;if($('tft'))$('tft').value=tfTo;if($('tfdx'))$('tfdx').classList.toggle('on',tfHasRange())}
 function tfRender(){if(!$('tftb'))return;const M=tfMonths();
  if(tfMon==null&&M.length)tfSetMon(M[0].k);
  const sel=tfSel(M),q=($('tfk')?$('tfk').value:'').trim(),qs=!!q&&tfQAll(sel),L=tfList(M,sel,qs?{all:true}:null),mn=$('tfm');
  mn.innerHTML=`<option value="">전체 월</option>`+M.map(m=>`<option value="${m.k}">${m.k} (${m.n}건)</option>`).join('');mn.value=sel;tfSyncDates();
- const byDate=!!(sel||tfHasRange())&&!qs;$('tfh0').textContent=byDate?'접수일':'월';
  const ds=sel?M.find(m=>m.k===sel).ds:[],tot=qs?M.reduce((s,m)=>s+m.n,0):sel?ds.reduce((s,d)=>s+d.rows.length,0):M.reduce((s,m)=>s+m.n,0);
  tfYmSync(sel,qs);$('tfinfo').innerHTML=qs?tfQInfo(q,L,tot):tfInfo(sel,ds,L,tot);
  $('tftb').innerHTML=L.length?L.map(({d,r,i,mon})=>{const ed=r.ed||{},n=Math.max(tfRows(r.items,34),tfRows(r.name,13),tfRows(r.memo,12),tfRows(r.fail,9),1),t=r.mid&&trs.find(x=>x.id===r.mid),un=!r.mid;
   const no=un?`<input class="nin" data-d="${d.id}" data-i="${i}" value="${esc(r.noFmt||r.no)}" placeholder="접수번호" onchange="tfNo(this)"><span class="unb">미등록</span>`:`<a class="tfl" onclick="tfGoTr('${r.mid}')" title="성적서 목록에서 보기">${esc(r.noFmt||r.no)}</a>`;
-  return `<tr class="${un?'un':''}"><td class="mo">${esc(byDate?(r.date||(t&&t.recv)||tfRecv(r,mon)):mon)}</td><td>${tfTA(i,d.id,'name',r.name,n,ed.name)}</td><td class="no">${no}</td><td>${tfTA(i,d.id,'items',r.items,n,ed.items)}</td>
+  return `<tr class="${un?'un':''}"><td class="mo">${tfDateIn(d.id,i,'date',tfRecvV(r,t,mon),ed.date)}</td><td class="mo">${tfDateIn(d.id,i,'done',tfDoneV(r,t),ed.done)}</td><td>${tfTA(i,d.id,'name',r.name,n,ed.name)}</td><td class="no">${no}</td><td>${tfTA(i,d.id,'items',r.items,n,ed.items)}</td>
   <td><select data-d="${d.id}" data-i="${i}" data-k="result" class="${trRes(r.result)}" onchange="tfSet(this);tfSave()"><option value=""></option>${['합격','불합격'].map(v=>`<option${r.result===v?' selected':''}>${v}</option>`).join('')}${r.result&&!['합격','불합격'].includes(r.result)?`<option selected>${esc(r.result)}</option>`:''}</select></td>
   <td>${tfTA(i,d.id,'fail',r.fail,n,ed.fail)}</td><td>${tfTA(i,d.id,'memo',r.memo,n,ed.memo)}</td><td class="amt">${tfAmtIn(d.id,i,'supply',r.supply,ed.supply)}</td><td class="amt">${tfAmtIn(d.id,i,'total',r.total,ed.total)}</td><td style="text-align:center"><button class="del tfx" title="삭제" onclick="tfDel('${d.id}',${i})">×</button></td></tr>`}).join('')
-  :`<tr><td colspan="10">${tot?'조건에 맞는 내역이 없습니다.':'분석료 내역이 없습니다. [청구서 PDF 불러오기] 또는 [엑셀 가져오기]로 등록하세요.'}</td></tr>`;
+  :`<tr><td colspan="11">${tot?'조건에 맞는 내역이 없습니다.':'분석료 내역이 없습니다. [청구서 PDF 불러오기] 또는 [엑셀 가져오기]로 등록하세요.'}</td></tr>`;
  if(typeof crInit==='function')crInit();tfGrowAll()}
 function tfSumTxt(L){const s=tfSumOf(L);return `공급가액 <b>${tfN(s.supply)}</b> · 부가세 <b>${tfN(s.vat)}</b> · 합계 <b>${tfN(s.total)}</b>`}
 function tfInfo(sel,ds,L,tot){const M=tfMonths(),scope=sel?ds.flatMap(d=>d.rows.map((r,i)=>({d,r,i}))):tfHasRange()?tfList(M,'',{noQ:true}):[],filt=L.length!==tot;
