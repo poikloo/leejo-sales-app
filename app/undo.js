@@ -1,7 +1,7 @@
 // ===== 실행 취소 (Ctrl+Z) / 다시 실행 (Ctrl+Y, Ctrl+Shift+Z) — 모든 카테고리 공통 =====
 // save() 직전 상태를 통째로 보관 (최대 50단계). 0.4초 안에 이어진 저장(요청함 적용 등)은 한 단계로 묶음.
 // 칸 넓이·정렬·요청함 기록·스냅샷 설정은 되돌리지 않음.
-const UNDO_MAX=50,UNDO_KEEP=['savedAt','colWidths','listSort','requestLog','requestDoneIds','snapshotEnabled'];
+const UNDO_MAX=50,UNDO_KEEP=['savedAt','colWidths','listSort','requestLog','requestDoneIds','snapshotEnabled','settings'];
 let undoS=[],redoS=[],undoLast=null,undoBusy=false,undoT=0,undoHold=0;
 const undoStr=p=>{const o={...p};UNDO_KEEP.forEach(k=>delete o[k]);return JSON.stringify(o)};
 function undoInit(){try{undoLast=undoStr(payload())}catch(e){undoLast=null}}

@@ -22,17 +22,36 @@ async function tfMatch(d,full=true){if(!d)return;for(const r of d.rows){const t=
 function tfLab(d){if(d.lab)return d.lab;const c={};d.rows.forEach(r=>{const t=r.mid&&trs.find(x=>x.id===r.mid);if(t&&t.lab)c[t.lab]=(c[t.lab]||0)+1});return Object.entries(c).sort((a,b)=>b[1]-a[1])[0]?.[0]||''}
 // ---- 대상 시험기관 성적서 → '청구 전' 행 (가상: 저장하지 않고 매번 계산) ----
 // 시험기관 이름에 대상 시험기관이 낱말로 있으면 대상 시험기관 (대소문자 무시). 다른 기관(예: 이름이 일부만 비슷한 기관)은 대상 시험기관이 아니므로 제외
-const TF_LAB='KOT'+'ITI';// 분석료 정리에 반영할 시험기관 (이름을 나눠 적음)
-const tfIsKotiti=lab=>new RegExp('(^|[^A-Za-z])'+TF_LAB+'(?![A-Za-z])','i').test(String(lab||''));
-// 저장된 청구 묶음: 시험기관(묶음 lab, 없으면 연결된 성적서들의 기관)이 있는데 대상 시험기관이 아니면 숨김 · 기관을 모르면 대상 시험기관 청구서로 봄
-function tfDraftKotiti(d){const lab=String(d.lab||'').trim();return !lab||tfIsKotiti(lab)}
+// 분석료 정리에 반영할 시험기관: 코드가 아니라 데이터(data.json settings.feeLab). 사용자가 도구 줄의 '시험기관' 선택으로 바꿀 수 있음
+let feeLab='',feeSettings={},feeLabSet=false;// feeLabSet: 저장값·자동 결정으로 정해졌으면 true ('전체'를 고른 경우 포함 → 다시 자동 결정 안 함)
+const tfLabLoad=r=>{feeSettings=r&&r.settings&&typeof r.settings==='object'?{...r.settings}:{};feeLab=String(feeSettings.feeLab||'').trim();feeLabSet='feeLab' in feeSettings};
+const tfLabPayload=()=>({settings:feeLabSet?{...feeSettings,feeLab}:{...feeSettings}});
+const tfEscRe=s=>String(s).replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+// 낱말 단위·대소문자 무시로 저장된 기관 이름과 비교 (이름이 일부만 겹치는 다른 기관은 제외). 대상이 정해지지 않았으면 모두 대상
+const tfIsTarget=lab=>{if(!feeLab)return true;return new RegExp('(^|[^0-9A-Za-z가-힣])'+tfEscRe(feeLab)+'(?![0-9A-Za-z가-힣])','i').test(String(lab||''))};
+// 대상 기관 자동 결정: ① 청구서 행과 접수번호로 연결된 성적서의 시험기관 중 가장 많은 것 ② 없으면 청구서 묶음의 lab
+function tfLabGuess(){const c={};trFees.forEach(d=>d.rows.forEach(r=>{const t=tfFind(r.no),l=String(t&&t.lab||'').trim();if(l)c[l]=(c[l]||0)+1}));
+ let best=Object.entries(c).sort((a,b)=>b[1]-a[1])[0];if(best)return best[0];
+ const c2={};trFees.forEach(d=>{const l=String(d.lab||'').trim();if(l)c2[l]=(c2[l]||0)+1});best=Object.entries(c2).sort((a,b)=>b[1]-a[1])[0];return best?best[0]:''}
+let tfLabSaveT=0;
+function tfLabEnsure(){if(feeLabSet)return;const g=tfLabGuess();if(!g)return;feeLab=g;feeLabSet=true;tfVirtCache=null;
+ // 자동으로 정한 값을 data.json에 저장 (화면 그린 뒤, 실행 취소 단계로는 남기지 않음)
+ if(!tfLabSaveT)tfLabSaveT=setTimeout(()=>{tfLabSaveT=0;undoHold++;try{save()}finally{undoHold--}},0)}
+function tfLabPick(v){feeLab=String(v||'').trim();feeLabSet=true;tfVirtCache=null;save();tfRender()}
+function tfLabSelSync(){const el=$('tflab');if(!el)return;tfLabEnsure();
+ const set=new Set(trs.map(t=>String(t.lab||'').trim()).filter(Boolean));trFees.forEach(d=>{const l=String(d.lab||'').trim();if(l)set.add(l)});if(feeLab)set.add(feeLab);
+ const L=[...set].sort((a,b)=>a.localeCompare(b,'ko'));const h=`<option value="">시험기관: 전체</option>`+L.map(l=>`<option value="${esc(l)}">${esc(l)}</option>`).join('');
+ if(el.dataset.h!==h){el.innerHTML=h;el.dataset.h=h}el.value=feeLab}
+// 저장된 청구 묶음: 묶음의 시험기관(lab)이 있는데 대상 시험기관이 아니면 숨김 · 기관을 모르면 대상 시험기관 청구서로 봄
+function tfDraftTarget(d){const lab=String(d.lab||'').trim();return !lab||tfIsTarget(lab)}
 const tfMonDone=t=>{const m=String(t&&t.done||'').match(/^(\d{4})-(\d{2})/);return m?`${m[1]}.${m[2]}`:''};
 let tfVirtCache=null,tfVirtKey='';
 // 청구서(저장된 분석료 행, 숨긴 기관 포함)에 접수번호가 없는 대상 시험기관 성적서 중 완료일(결과발행일)이 있는 것 → 완료일의 달
-function tfVirt(){const key=dataVer+'|'+trFees.length+'|'+trs.length;if(tfVirtCache&&tfVirtKey===key)return tfVirtCache;
+function tfVirt(){const key=dataVer+'|'+trFees.length+'|'+trs.length+'|'+feeLab;if(tfVirtCache&&tfVirtKey===key)return tfVirtCache;
  const billed=new Set();trFees.forEach(d=>d.rows.forEach(r=>{const k=TRFEE.noKey(r.no);if(k)billed.add(k)}));
  const by=new Map();
- trs.forEach(t=>{if(!tfIsKotiti(t.lab))return;const mon=tfMonDone(t);if(!mon)return;const k=TRFEE.noKey(t.no);if(k&&billed.has(k))return;
+ trs.forEach(t=>{if(!feeLab&&!feeLabSet)return;// 대상 기관을 아직 모르면 '청구 전' 성적서는 표시하지 않음 ('시험기관: 전체'를 고른 경우는 모두 표시)
+  if(!tfIsTarget(t.lab))return;const mon=tfMonDone(t);if(!mon)return;const k=TRFEE.noKey(t.no);if(k&&billed.has(k))return;
   if(!by.has(mon))by.set(mon,[]);by.get(mon).push({d:null,r:{virt:1,tid:t.id,no:t.no,noFmt:t.no,date:t.recv||'',done:t.done||'',name:t.name||'',items:tfItemsSync(t),result:tfResV(t.result),fail:t.fail||'',memo:'',mid:t.id,ed:{}},i:-1,mon})});
  by.forEach(L=>L.sort((a,b)=>String(a.r.done).localeCompare(String(b.r.done))||String(a.r.no).localeCompare(String(b.r.no),'ko',{numeric:true})));
  tfVirtKey=key;return tfVirtCache=by}
@@ -43,7 +62,7 @@ function tfItemsSync(t){const C=typeof trpC!=='undefined'?trpC[t.id]:null;
  try{const L=trCmpCalc(t,q,f).L.filter(x=>String(res[x.k]||'').trim()||x.k in jd);
  return TRFEE.itemsText(L.map(x=>x.fast?String(QS_FAST[+x.k.split('|')[3]]||'').split(' ')[0]+'견뢰도':x.ir?'근적외선 반사율':x.item))}catch(e){return ''}}
 // ---- 월 묶음 ----
-function tfMonths(){const m=new Map();trFees.forEach(d=>{if(!tfDraftKotiti(d))return;const k=tfMonOf(d);if(!m.has(k))m.set(k,[]);m.get(k).push(d)});
+function tfMonths(){const m=new Map();trFees.forEach(d=>{if(!tfDraftTarget(d))return;const k=tfMonOf(d);if(!m.has(k))m.set(k,[]);m.get(k).push(d)});
  tfVirt().forEach((L,k)=>{if(!m.has(k))m.set(k,[])});// 대상 시험기관 성적서 완료일이 있는 달(청구서 없어도)
  return [...m.entries()].sort((a,b)=>b[0].localeCompare(a[0])).map(([k,ds])=>({k,ds,n:ds.reduce((s,d)=>s+d.rows.length,0)}))}
 // 처음 열 때(tfMon=null)는 내역이 있는 가장 최근 달 (청구서 탭처럼 한 달씩 봄) · ''=전체 월
@@ -117,19 +136,19 @@ function tfVirtHTML(r,t,mon){const A=`data-tr="${esc(r.tid)}" data-mon="${mon}"`
   <td>${ta('fail')}</td><td>${ta('memo')}</td><td class="amt">${am('supply')}</td><td class="amt">${am('total')}</td><td></td></tr>`}
 // 청구 전 행을 고치면 → 그 달 묶음(없으면 새로)에 저장 행으로 추가하고, 화면 칸들을 그 저장 행에 연결
 function tfVirtStore(el){const tid=el.dataset.tr;if(!tid)return;const t=trs.find(x=>x.id===tid),mon=el.dataset.mon;if(!t)return;
- let d=trFees.find(x=>tfMonOf(x)===mon&&tfDraftKotiti(x));if(!d)d=tfDraftNew(mon,'manual','m:'+mon);
+ let d=trFees.find(x=>tfMonOf(x)===mon&&tfDraftTarget(x));if(!d)d=tfDraftNew(mon,'manual','m:'+mon);
  const r={no:t.no,noFmt:t.no,date:t.recv||'',done:'',name:t.name||'',items:tfItemsSync(t),result:tfResV(t.result),fail:t.fail||'',memo:'',mid:t.id,manual:1,pre:1,ed:{}};
  d.rows.push(r);d.updated=now();tfVirtCache=null;const i=d.rows.length-1,tr=el.closest('tr');
  tr.classList.remove('pre');tr.removeAttribute('title');const b=tr.querySelector('.preb');if(b)b.remove();
  tr.querySelectorAll('[data-tr]').forEach(e=>{delete e.dataset.tr;delete e.dataset.mon;e.dataset.d=d.id;e.dataset.i=i});
  const x=tr.querySelector('td:last-child');if(x&&!x.querySelector('button'))x.innerHTML=`<button class="del tfx" title="삭제" onclick="tfDel('${d.id}',${i})">×</button>`;x.style.textAlign='center'}
 function tfSyncDates(){if($('tff'))$('tff').value=tfFrom;if($('tft'))$('tft').value=tfTo;if($('tfdx'))$('tfdx').classList.toggle('on',tfHasRange())}
-function tfRender(){if(!$('tftb'))return;const M=tfMonths();
+function tfRender(){if(!$('tftb'))return;tfLabEnsure();const M=tfMonths();
  if(tfMon==null&&M.length)tfSetMon(M[0].k);
  const sel=tfSel(M),q=($('tfk')?$('tfk').value:'').trim(),qs=!!q&&tfQAll(sel),L=tfList(M,sel,qs?{all:true}:null),mn=$('tfm');
  mn.innerHTML=`<option value="">전체 월</option>`+M.map(m=>`<option value="${m.k}">${m.k} (${m.n}건)</option>`).join('');mn.value=sel;tfSyncDates();
  const ds=sel?M.find(m=>m.k===sel).ds:[],tot=qs?M.reduce((s,m)=>s+m.n,0):sel?ds.reduce((s,d)=>s+d.rows.length,0):M.reduce((s,m)=>s+m.n,0);
- tfYmSync(sel,qs);$('tfinfo').innerHTML=qs?tfQInfo(q,L,tot):tfInfo(sel,ds,L,tot);
+ tfLabSelSync();tfYmSync(sel,qs);$('tfinfo').innerHTML=qs?tfQInfo(q,L,tot):tfInfo(sel,ds,L,tot);
  $('tftb').innerHTML=L.length?L.map(({d,r,i,mon})=>{const ed=r.ed||{},n=Math.max(tfRows(r.items,34),tfRows(r.name,13),tfRows(r.memo,12),tfRows(r.fail,9),1),t=r.mid&&trs.find(x=>x.id===r.mid),un=!r.mid;
   const no=un?`<input class="nin" data-d="${d.id}" data-i="${i}" value="${esc(r.noFmt||r.no)}" placeholder="접수번호" onchange="tfNo(this)"><span class="unb">미등록</span>`:`<a class="tfl" onclick="tfGoTr('${r.mid}')" title="성적서 목록에서 보기">${esc(r.noFmt||r.no)}</a>`;
   if(r.virt)return tfVirtHTML(r,t,mon);
