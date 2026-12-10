@@ -178,6 +178,36 @@ function trRow(id){trCmpId=trCmpId===id?'':id;trCmpRender();render()}
 function trCmpClose(){trCmpId='';trCmpRender();render()}
 function trCmpGuess(t){const n=gsN(t.name);let best=null,bl=0;qualities.forEach(q=>{const k=gsN(q.name).replace(/\(예시\)/g,'');if(k&&n.includes(k)&&k.length>bl){best=q;bl=k.length}});if(!best)return null;
  const f=best.fabrics.find(f=>f.name&&n.includes(gsN(f.name)))||best.fabrics[0];return {id:best.id,fab:f?f.id:'',res:{}}}
+// ---- 연결된 품질 기준 선택: 가나다순 + 검색창(✕) 팝업 ----
+const tcQPSorted=()=>[...qualities].sort((a,b)=>String(a.name||'').localeCompare(String(b.name||''),'ko'));
+let tcQP=null,tcQPHi=-1;
+function tcQPOpen(){const sel=$('tc_q');if(!sel)return;if(tcQP){tcQPClose();return}
+ const p=document.createElement('div');p.className='tcqpop';p.innerHTML=`<div class="tcqps"><input id="tcqpk" class="srch" placeholder="검색" autocomplete="off" oninput="tcQPFill()"></div><div class="tcqpl" id="tcqpl" role="listbox"></div>`;
+ document.body.appendChild(p);tcQP=p;tcQPHi=-1;tcQPPos();tcQPFill();
+ if(window.sxScan)sxScan();const i=$('tcqpk');if(i)i.focus()}
+function tcQPClose(){if(!tcQP)return;tcQP.remove();tcQP=null;tcQPHi=-1}
+function tcQPPos(){const sel=$('tc_q');if(!tcQP||!sel){tcQPClose();return}const r=sel.getBoundingClientRect();
+ tcQP.style.minWidth=Math.max(r.width,220)+'px';tcQP.style.left=Math.max(4,Math.min(r.left,innerWidth-tcQP.offsetWidth-4))+'px';
+ const h=tcQP.offsetHeight,below=innerHeight-r.bottom-6;tcQP.style.top=(below<h&&r.top>below?Math.max(4,r.top-h-2):r.bottom+2)+'px'}
+function tcQPFill(){if(!tcQP)return;const sel=$('tc_q'),cur=sel?sel.value:'',k=gsN($('tcqpk').value),L=$('tcqpl');
+ const items=[['', '(연결 안 함)'],...tcQPSorted().map(x=>[x.id,x.name||''])].filter(([v,n],i)=>!k||gsN(n).includes(k));
+ L.innerHTML=items.map(([v,n])=>`<div class="tcqpi${v===cur?' cur':''}" role="option" data-v="${esc(v)}" onmousedown="event.preventDefault()" onclick="tcQPPick(this.dataset.v)">${esc(n)}${v===cur?'<span class="tcqpc">✓</span>':''}</div>`).join('');
+ if(tcQPHi>=items.length)tcQPHi=-1;tcQPMark();tcQPPos()}
+function tcQPItems(){return tcQP?[...tcQP.querySelectorAll('.tcqpi')]:[]}
+function tcQPMark(){tcQPItems().forEach((el,i)=>el.classList.toggle('hi',i===tcQPHi))}
+function tcQPMove(d){const it=tcQPItems();if(!it.length)return;if(tcQPHi<0){const c=it.findIndex(x=>x.classList.contains('cur'));tcQPHi=c>=0?c:0}else tcQPHi=(tcQPHi+d+it.length)%it.length;tcQPMark();it[tcQPHi].scrollIntoView({block:'nearest'})}
+function tcQPEnter(){const it=tcQPItems();const el=tcQPHi>=0?it[tcQPHi]:(it.length===1?it[0]:null);if(el)tcQPPick(el.dataset.v)}
+function tcQPPick(v){const sel=$('tc_q');tcQPClose();if(!sel||sel.value===v)return;sel.value=v;sel.dispatchEvent(new Event('change',{bubbles:true}))}
+function tcQPDown(e){if(e.button!==0)return;e.preventDefault();const sel=e.currentTarget;sel.focus();tcQPOpen()}
+function tcQPSelKey(e){if(tcQP)return;if((e.ctrlKey||e.metaKey)&&!e.altKey)return;if(e.key==='F4'||e.key==='Enter'||e.key===' '||e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();tcQPOpen()}}
+document.addEventListener('keydown',e=>{if(!tcQP||e.isComposing)return;const k=e.key;
+ if(k==='Escape'){e.preventDefault();e.stopPropagation();const i=$('tcqpk');if(i&&i.value){i.value='';tcQPFill()}else tcQPClose();return}
+ if(k==='ArrowDown'){e.preventDefault();tcQPMove(1)}else if(k==='ArrowUp'){e.preventDefault();tcQPMove(-1)}
+ else if(k==='Enter'){e.preventDefault();tcQPEnter()}else if(k==='Tab'||k==='F4')tcQPClose()},true);
+new MutationObserver(()=>{const sel=document.getElementById('tc_q');if(tcQP&&(!sel||!sel.isConnected||!sel.offsetParent))tcQPClose()}).observe(document.documentElement,{childList:true,subtree:true});
+document.addEventListener('mousedown',e=>{if(tcQP&&!tcQP.contains(e.target)&&!(e.target.closest&&e.target.closest('#tc_q')))tcQPClose()},true);
+window.addEventListener('resize',tcQPClose);document.addEventListener('scroll',e=>{if(tcQP&&!tcQP.contains(e.target))tcQPClose()},true);
+(()=>{const s=document.createElement('style');s.textContent='.tcqpop{position:fixed;z-index:99990;max-width:min(520px,96vw);background:#fff;border:1px solid #c3c4c7;border-radius:8px;box-shadow:0 6px 20px rgba(0,0,0,.18);padding:6px;display:flex;flex-direction:column;gap:6px}.tcqps{display:flex}.tcqps .sxw{flex:1}.tcqps input{width:100%;box-sizing:border-box;padding:5px 6px}.tcqpl{max-height:320px;overflow:auto}.tcqpi{padding:5px 8px;border-radius:5px;cursor:pointer;font-size:13px;display:flex;gap:8px;justify-content:space-between;white-space:nowrap}.tcqpi:hover,.tcqpi.hi{background:#eef3fb}.tcqpi.cur{font-weight:bold;color:#1d4f91}.tcqpc{color:#1d4f91}';document.head.appendChild(s)})();
 function trCmpLink(){const t=trs.find(x=>x.id===trCmpId);if(!t)return;const q=qsGet($('tc_q').value);t.qs=q?{id:q.id,fab:(q.fabrics.find(f=>f.id===$('tc_f').value)||q.fabrics[0]||{}).id||'',res:(t.qs&&t.qs.res)||{}}:undefined;if(!q)delete t.qs;trCmpRender()}
 function trCmpQ(){const t=trs.find(x=>x.id===trCmpId);if(!t)return;const q=qsGet($('tc_q').value);if(q){t.qs={id:q.id,fab:(q.fabrics[0]||{}).id||'',res:(t.qs&&t.qs.res)||{}}}else delete t.qs;trCmpRender()}
 function trCmpCalc(t,q,f){const res=(t.qs&&t.qs.res)||{},L=[];let prev=null;
@@ -200,7 +230,7 @@ function trCmpRender(){const sec=$('p_testrpt'),el=$('trcmp');if(!sec||!el)retur
   (p.ir.length?`<details${p.ir.some((r,ri)=>r.v.some((_,i)=>res[`I|${p.id}|${ri}|${i}`]))?' open':''}><summary>적외선 반사율 (${esc(p.name)} · ${esc(p.ir[0].nm)}~${esc(p.ir[p.ir.length-1].nm)}nm)</summary><table class="qst" style="margin-top:6px"><thead><tr><th>nm</th>${p.irColors.map(c=>`<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${p.ir.map((r,ri)=>`<tr><td><b>${esc(r.nm)}</b></td>${r.v.map((sv,i)=>{const k=`I|${p.id}|${ri}|${i}`,j=qsJudge(sv,res[k]);return `<td${j===false?' style="background:#fdecea"':''}><small class="muted">${esc(sv)}</small>${sv?iv(k):''}<span class="ox">${qsOX(j)}</span></td>`}).join('')}</tr>`).join('')}</tbody></table></details>`:'')).join('');
  el.innerHTML=`<div class="hd"><b>${esc(t.no||t.name)} · 기준 비교</b>${attCell('tr',t.id,{tag:'span'})}<button onclick="trOpen('${t.id}')">성적서 수정</button><button data-back onclick="trCmpClose()" title="닫기">✕</button></div>
  <div class="muted" style="font-size:12px;margin-bottom:6px">${esc(t.name)}${t.lab?' · '+esc(t.lab):''}${t.done?' · 완료 '+esc(t.done):''}</div>
- ${qualities.length?`<div class="qsbar"><span style="font-size:12px">연결된 품질 기준</span><select id="tc_q" onchange="trCmpQ()"><option value="">(연결 안 함)</option>${qualities.map(x=>`<option value="${x.id}"${q&&q.id===x.id?' selected':''}>${esc(x.name)}</option>`).join('')}</select>${q?`<select id="tc_f" onchange="trCmpLink()">${q.fabrics.map(x=>`<option value="${x.id}"${f&&f.id===x.id?' selected':''}>${esc(x.name)}</option>`).join('')}</select><a href="#" onclick="event.preventDefault();go('quality');qsPick('${q.id}');qsTab='${f?f.id:''}';qsRenderDet()" style="font-size:12px">↗ 기준 보기</a>`:''}</div>`
+ ${qualities.length?`<div class="qsbar"><span style="font-size:12px">연결된 품질 기준</span><select id="tc_q" onchange="trCmpQ()" onmousedown="tcQPDown(event)" onkeydown="tcQPSelKey(event)"><option value="">(연결 안 함)</option>${tcQPSorted().map(x=>`<option value="${x.id}"${q&&q.id===x.id?' selected':''}>${esc(x.name)}</option>`).join('')}</select>${q?`<select id="tc_f" onchange="trCmpLink()">${q.fabrics.map(x=>`<option value="${x.id}"${f&&f.id===x.id?' selected':''}>${esc(x.name)}</option>`).join('')}</select><a href="#" onclick="event.preventDefault();go('quality');qsPick('${q.id}');qsTab='${f?f.id:''}';qsRenderDet()" style="font-size:12px">↗ 기준 보기</a>`:''}</div>`
   :'<div class="muted" style="font-size:12px">등록된 품질 기준이 없습니다.</div>'}
  ${typeof trpHTML==='function'?trpHTML(t):''}
  ${q?`<div class="cmpsum ${ng.length?'ng':done&&done===L.length?'ok':''}" id="tc_sum">${trCmpSum(L)}</div>
