@@ -40,10 +40,16 @@ async function stamp(bytes,plan,opt={}){const {PDFDocument,rgb}=require('pdf-lib
  const pages=doc.getPages();const P=i=>{const p=pages[i];if(!p)return null;const b=p.getMediaBox();return {p,ox:b.x,oy:b.y}};
  const txt=(g,s,x,y,o)=>{const f=o.bold?FB:F,L=lay(f,s,o.size);const x0=o.align==='c'?x-L.w/2:o.align==='r'?x-L.w:x;
   L.G.forEach(({g:gl,x:gx})=>{if(!gl||!gl.id)return;let d;try{d=gl.path.scale(L.k,-L.k).toSVG()}catch(e){return}if(d)g.p.drawSvgPath(d,{x:g.ox+x0+gx,y:g.oy+y,color:o.color,borderWidth:0})});return L.w};
- for(const m of plan.marks||[]){const g=P(m.page);if(!g)continue;const c=m.fail?RED:NAVY,hw=Math.min(m.w||80,84)/2;
-  if(m.fail)g.p.drawRectangle({x:g.ox+m.x-hw,y:g.oy+m.y-3,width:hw*2,height:13,color:PINK,opacity:.75});
-  if(m.check){g.p.drawSvgPath('M0 5 L4 9.5 L12 0',{x:g.ox+m.x-6,y:g.oy+m.y+9.5,borderColor:c,borderWidth:1.5});continue}
-  txt(g,m.text,m.x,m.y,{size:m.size||10,bold:true,color:c})}
+ // 기준 칸 안에 들어가게: 칸 너비(l~r)보다 길면 줄바꿈, 그래도 안 되면 글자 크기 축소. 가운데 정렬, 줄 묶음의 세로 가운데
+ const wrap=(f,s,size,maxW)=>{const out=[];let cur='';for(const ch of String(s||'')){if(cur&&width(f,cur+ch,size)>maxW){let k=Math.max(cur.lastIndexOf(' '),cur.lastIndexOf('/'));if(k>0&&k>=cur.length-8){out.push(cur.slice(0,k+1).trim());cur=cur.slice(k+1).trim()+ch}else{out.push(cur);cur=ch}}else cur+=ch}if(cur)out.push(cur);return out};
+ const fit=(m)=>{const f=FB,l=m.l!=null?m.l:m.x-(m.w||80)/2,r=m.r!=null?m.r:m.x+(m.w||80)/2,maxW=Math.max(20,r-l-4);
+  for(let size=m.size||10;size>=6;size-=0.5){const lines=wrap(f,m.text,size,maxW);if(lines.length<=3&&lines.every(x=>width(f,x,size)<=maxW))return {size,lines,cx:(l+r)/2}}
+  const size=6;return {size,lines:wrap(f,m.text,size,maxW),cx:(l+r)/2}};
+ for(const m of plan.marks||[]){const g=P(m.page);if(!g)continue;const c=m.fail?RED:NAVY;
+  if(m.check){const hw=Math.min(m.w||80,84)/2;if(m.fail)g.p.drawRectangle({x:g.ox+m.x-hw,y:g.oy+m.y-3,width:hw*2,height:13,color:PINK,opacity:.75});g.p.drawSvgPath('M0 5 L4 9.5 L12 0',{x:g.ox+m.x-6,y:g.oy+m.y+9.5,borderColor:c,borderWidth:1.5});continue}
+  const F0=fit(m),lh=F0.size+1.5,n=F0.lines.length,top=m.y+(n-1)*lh/2;
+  if(m.fail){const w=Math.max(...F0.lines.map(x=>width(FB,x,F0.size)));g.p.drawRectangle({x:g.ox+F0.cx-w/2-3,y:g.oy+top-(n-1)*lh-3,width:w+6,height:(n-1)*lh+F0.size+5,color:PINK,opacity:.75})}
+  F0.lines.forEach((ln,k)=>txt(g,ln,F0.cx,top-k*lh,{size:F0.size,bold:true,color:c,align:'c'}))}
  const cv=plan.cover;if(cv){const g=P(cv.page||0);if(g){
   if(cv.result){const ng=cv.result==='불합격',c=ng?RED:NAVY,sz=16,w=width(FB,cv.result,sz);
    g.p.drawRectangle({x:g.ox+cv.rx-w-8,y:g.oy+cv.ry-6,width:w+16,height:sz+10,borderColor:c,borderWidth:1.6,opacity:0,borderOpacity:1});

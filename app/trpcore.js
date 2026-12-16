@@ -61,7 +61,7 @@ function parseResults(pg,pi){const H=pg.h,L=toLines(pg.items).filter(l=>H-l.y>=5
    const meth=[...pend].reverse().find(x=>/^\(/.test(x.text)&&!x.fn),hd=[];{let i=meth?pend.indexOf(meth):pend.length,below=meth||l;const lim=meth?18:30;
     for(let j=i-1;j>=0&&hd.length<2;j--){const x=pend[j];if(x.fn||/^주\)/.test(nz(x.text))||x.y-below.y>lim)break;hd.unshift(x);below=x}}
    const title=hd.map(x=>x.text).join(' ');let item=title,unit='';const k=title.lastIndexOf(',');if(k>0){item=T(title.slice(0,k));unit=T(title.slice(k+1))}
-   lastY=l.y;cur={page:pi,title,item,unit,method:meth?meth.text.replace(/^\(|\)$/g,''):'',hy:l.y,stdCx:sc,stdL:cB,stdR:cR,stdW:cR-cB,cA,cB,rows:[],nostd};pend=[];return}
+   lastY=l.y;cur={page:pi,title,item,unit,method:meth?meth.text.replace(/^\(|\)$/g,''):'',hy:l.y,stdCx:sc,stdL:cB,stdR:cR,stdW:cR-cB,colL:cB+2,colR:pg.w-24,pw:pg.w,cA,cB,rows:[],nostd};pend=[];return}
   if(cur&&cur.nostd){
    if(/^\([A-Z]\)(\([A-Z]\))*$/.test(n)){lastY=l.y;return}
    if(/^주\)/.test(n)){end();l.fn=1;pend=[l];return}
@@ -140,14 +140,25 @@ const kws=s=>{s=nz(s).toLowerCase().replace(/\(.*?\)/g,'');const o=new Set();KW.
 // 구분 키: 경사/경사방향/경 → 경, 위사 → 위, 건/습, 변퇴색 → 변퇴, (오염) 면 → 오염면
 const dk=s=>{s=nz(s).replace(/[()]/g,'').replace(/방향$/,'');if(!s||s==='-')return '';if(/^(경사?|warp|md|종)/i.test(s))return '경';if(/^(위사?|weft|cd|횡)/i.test(s))return '위';if(/^건/.test(s))return '건';if(/^습/.test(s))return '습';if(/^변퇴/.test(s))return '변퇴';if(/^오염/.test(s))return '오염'+s.replace(/^오염/,'');if(/경사|경방향|\bwarp\b/i.test(s)&&!/위사|위방향/.test(s))return '경';if(/위사|위방향|\bweft\b/i.test(s)&&!/경사|경방향/.test(s))return '위';return s};
 const PK={경:'경',위:'위',건:'건',습:'습'};
+// ---- 처리 조건 묶음: 제시상태/원상태 → 제시, N회 침지 후 → 침지후, 내후 처리 후 → 내후처리후. 평균 줄은 바로 앞 묶음 ----
+function gk(s){s=nz(s);if(!s)return '';if(/내후/.test(s))return '내후처리후';if(/침지/.test(s))return '침지후';if(/원상태|제시상태|^제시/.test(s))return '제시';return ''}
+function grpList(rows){let prev='';return rows.map(x=>{let g=gk(x.sub);if(!g&&/^평균/.test(nz(x.sub)))g=prev;if(g)prev=g;return g})}
+const divGrp=r=>gk(r.div)||gk(r.item);
 // 블록 ↔ 원단 시험항목. fast: [{key,std,kind:'일광'|'세탁 변퇴'...}] (무늬·색상 탭 염색견뢰도)
 function matchRows(b,rows){const bk=mkeys(b.method),bw=kws(b.item||b.title);let best=[],bs=0;const bm=[...bw].filter(x=>x>=KW_MET);
  rows.forEach(r=>{const rk=mkeys(r.method),rw=kws(r.item);kws(r.div).forEach(x=>{if(x>=KW_FLAME)rw.add(x)});let s=0;if([...bw].some(x=>rw.has(x)))s+=2;
   // 방염시험의 잔염시간 ↔ 난연성 — 잔염시간 · 탄화길이 ↔ 탄화거리 (지표가 서로 다르면 연결 안 함)
-  const rm=[...rw].filter(x=>x>=KW_MET);if(bm.length&&rm.length){if(bm.some(x=>rm.includes(x)))s+=2;else return}if(bk.size&&[...rk].some(x=>bk.has(x)))s+=1;if(nz(r.item)&&nz(b.item).includes(nz(r.item).replace(/\(.*?\)/g,'')))s+=1;else if(aliasSame(r.item,b.item||b.title))s+=1;
+  const rm=[...rw].filter(x=>x>=KW_MET);if(bm.length&&rm.length){if(bm.some(x=>rm.includes(x)))s+=2;else return}if(bk.size&&[...rk].some(x=>bk.has(x)))s+=1;if(nz(r.item)&&nz(b.item).includes(nz(r.item).replace(/\(.*?\)/g,'')))s+=2;else if(aliasSame(r.item,b.item||b.title))s+=2;
   if(s>=2){if(s>bs){bs=s;best=[r]}else if(s===bs)best.push(r)}});return best}
 // 블록의 각 줄에 {key 결과 저장 키, std 기준, part}
-function assign(b,rows,parts,fast){const R=matchRows(b,rows),out=b.rows.map(()=>null);
+function assign(b,rows,parts,fast){const out0=assign0(b,rows,parts,fast);const G=grpList(b.rows),gs=[...new Set(G.filter(Boolean))];
+ if(gs.length<2)return out0;
+ // 묶음이 둘 이상: 기준 행의 구분(제시/침지후/내후처리후)에 맞춰 묶음별로 연결
+ const R=matchRows(b,rows),byG=new Map();R.forEach(r=>{const g=divGrp(r);if(g&&!byG.has(g))byG.set(g,r)});
+ if(!byG.size){ // 기준이 하나뿐이면 첫 묶음(제시)만 연결
+  if(R.length===1){const g0=gs.includes('제시')?'제시':gs[0];return out0.map((a,i)=>G[i]===g0?a:null)}return out0}
+ return b.rows.map((x,i)=>{const r=byG.get(G[i]);if(!r)return null;const a=out0[i];return {...(a||{}),key:r.id,std:r.std,row:r,grp:G[i],fast:undefined}})}
+function assign0(b,rows,parts,fast){const R=matchRows(b,rows),out=b.rows.map(()=>null);
  if(R.length>1){const byD=new Map();R.forEach(r=>{const k=dk(r.div);if(k&&!byD.has(k))byD.set(k,r)});
   b.rows.forEach((x,i)=>{const k=dk(x.sub);let r=byD.get(k)||[...byD.entries()].find(([d])=>k&&(d.startsWith(k)||k.startsWith(d)))?.[1];if(r)out[i]={key:r.id,std:r.std,row:r}});
   if(out.every(x=>!x))b.rows.forEach((x,i)=>out[i]={key:R[0].id,std:R[0].std,row:R[0]});return out}
@@ -165,6 +176,6 @@ function fmt(std,ok,fast){let s=T(std).replace(/,(?=\d{3})/g,',');if(!s||s==='-'
  if((m=s.match(/^(-?[\d.,]+)\s*급?$/)))return m[1]+(fast||/급/.test(s)||+m[1]<=5?' ↑':'');
  if((m=s.match(/^(-?[\d.]+)\s*[-~]\s*(-?[\d.]+)\s*급?$/)))return fast||/급/.test(s)?`${m[1]}-${m[2]} ↑`:`${m[1]}-${m[2]}`;
  if(/^±/.test(s))return s.replace(/\s+/g,'');
- if(!/\d/.test(s)&&ok===true)return '✓';return s.length>14?s.slice(0,14)+'…':s}
-const api={TR_ALIAS,aliasOf,aliasSame,nz,toLines,segs,parse,parseCover,parseResults,readPdf,mkeys,kws,dk,matchRows,assign,fmt,val};
+ if(!/\d/.test(s)&&ok===true)return '✓';return s}
+const api={gk,grpList,TR_ALIAS,aliasOf,aliasSame,nz,toLines,segs,parse,parseCover,parseResults,readPdf,mkeys,kws,dk,matchRows,assign,fmt,val};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else G.TRP=api})(typeof window!=='undefined'?window:globalThis);

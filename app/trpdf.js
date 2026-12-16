@@ -21,8 +21,10 @@ let trpKept=0;
 function trpFill(t,P,over){trpKept=0;if(!t.qs)return 0;const res=(t.qs.res=t.qs.res||{}),af=(t.qs.af=t.qs.af||{}),G=new Map();let n=0;
  trpRows(t,P).forEach(({b,A})=>A.forEach((a,i)=>{if(!a)return;if(!G.has(a.key))G.set(a.key,[]);G.get(a.key).push({a,x:b.rows[i]})}));
  G.forEach((L,k)=>{let v;if(L.some(e=>e.a.part)){const sp=qsParts(L[0].a.row.std)||{};v=Object.keys(sp).map(p=>{const e=L.find(e=>e.a.part&&e.a.part.toUpperCase()===p);return e?`${p} ${e.x.res}`:''}).filter(Boolean).join(' / ')}
-  else if(L.length===1)v=L[0].x.res;else{const avg=L.find(e=>/^평균/.test(TRP.nz(e.x.sub)));const bad=L.find(e=>trpJ(e.a,e.x.res)===false);
-   if(bad)v=bad.x.res;else if(avg)v=avg.x.res;else{const lo=/이하|미만/.test(L[0].a.std);v=L.map(e=>e.x.res).sort((p,q)=>(qsNum(p)-qsNum(q))*(lo?-1:1))[0]}}
+  else if(L.length===1)v=L[0].x.res;else{const ok=e=>e.x.res&&!/^[-–—]$/.test(TRP.nz(e.x.res));const avg=L.find(e=>/^평균/.test(TRP.nz(e.x.sub))&&ok(e));const std0=String(L[0].a.std||'');
+   const num=L.filter(e=>ok(e)&&!isNaN(qsNum(e.x.res)));
+   // 기준이 '평균'을 요구하면 평균, 아니면 가장 불리한 값(이상 → 최소, 이하 → 최대). 판정 못 하는 글자 값은 예전처럼 불합격 값 → 평균 → 첫 값
+   if(avg&&!/개개/.test(std0))v=avg.x.res;else if(num.length){const lo=/이하|미만/.test(std0);v=num.map(e=>e.x.res).sort((p,q)=>(qsNum(p)-qsNum(q))*(lo?-1:1))[0]}else{const bad=L.find(e=>ok(e)&&trpJ(e.a,e.x.res)===false);v=bad?bad.x.res:avg?avg.x.res:(L.find(ok)||L[0]).x.res}}
   if(!v)return;const cur=res[k];
   if(!cur||(over&&af[k]===cur)){if(cur!==v){res[k]=v;if(t.qs.jd)delete t.qs.jd[k];n++}af[k]=v}else if(cur!==v)trpKept++});return n}
 // 한눈에 보는 판정: 품질 기준 항목(연결된 줄) 단위로 합격/불합격 집계
@@ -40,11 +42,13 @@ const trpVMsg=(v,n)=>v.k==='ng'||v.k==='ok'||v.k==='part'?`${v.text.replace('판
 function trpPlan(t,P){const T=trpT(t),M=[],jd=(t.qs&&t.qs.jd)||{};
  trpRows(t,P).forEach(({b,A},bi)=>{const R=b.rows.map((x,i)=>{const a=A[i],mk=`${b.page}:${Math.round(x.y)}${x.cx?':'+x.cx:''}`,j0=a?(a.part&&(a.key+'@'+String(a.part).toUpperCase()) in jd?jd[a.key+'@'+String(a.part).toUpperCase()]:a.key in jd?jd[a.key]:trpJ(a,x.res)):null;return {mk,x,a,j:j0,txt:a?(j0===true&&!a.part&&gsN(a.std)===gsN(x.res)&&!/^[\d.\s]+$/.test(x.res)?'✓':TRP.fmt(a.std,j0,a.fast)):''}});
   const lb=String(b.item||'').replace(/\(.*?\)/g,'').replace(/\s+/g,' ').trim()||b.title;let G;
-  const same=!b.mx&&R.length>1&&R.every(r=>r.a&&r.txt&&r.txt===R[0].txt&&!r.a.part);
-  if(same){const avg=R.find(r=>/^평균/.test(TRP.nz(r.x.sub)));let y;if(avg)y=avg.x.y;else{const n=R.length;y=n%2?R[(n-1)/2].x.y:(R[n/2-1].x.y+R[n/2].x.y)/2}
-   const mk=`${b.page}:${Math.round(avg?avg.x.y:R[0].x.y)}`;G=[{mk,y,auto:R[0].txt,j:R.some(r=>r.j===false)?false:R.every(r=>r.j===true)?true:null,label:lb,sub:avg?'평균':'전체',res:avg?avg.x.res:R.map(r=>r.x.res).join(' / '),key:R[0].a.key}]}
-  else G=R.map(r=>({mk:r.mk,y:r.x.y,auto:r.txt,j:r.j,label:lb,sub:r.x.sub,res:r.x.res,key:r.a&&r.a.key,sx:r.x.sx,sw:r.x.sw}));
-  G.forEach(g=>{const st=T.st[g.mk],txt=st!=null?st:g.auto,j=g.mk in T.jf?T.jf[g.mk]:g.j;M.push({...g,bi,page:b.page,x:g.sx!=null?g.sx:b.stdCx,w:g.sw!=null?g.sw:b.stdW,text:txt,fail:j===false,j,check:txt==='✓'})})});
+  // 기입 묶음: 이어진 줄 중 같은 기준 항목(key)·같은 방향(part)·같은 기입 글자끼리 한 번만 기입 — 제시/침지후 같은 묶음은 각자 자기 줄들 옆에
+  const gkOf=r=>r.a?r.a.key+'|'+(r.a.part||'')+'|'+r.txt:'';
+  const chunks=[];R.forEach(r=>{const c=chunks[chunks.length-1];if(c&&!b.mx&&r.a&&r.txt&&!r.a.part&&gkOf(c[0])===gkOf(r))c.push(r);else chunks.push([r])});
+  G=[];chunks.forEach(C=>{if(C.length>1){const avg=C.find(r=>/^평균/.test(TRP.nz(r.x.sub)));let y;if(avg)y=avg.x.y;else{const n=C.length;y=n%2?C[(n-1)/2].x.y:(C[n/2-1].x.y+C[n/2].x.y)/2}
+    const mk=`${b.page}:${Math.round(avg?avg.x.y:C[0].x.y)}`;G.push({mk,y,auto:C[0].txt,j:C.some(r=>r.j===false)?false:C.every(r=>r.j===true)?true:null,label:lb,sub:avg?'평균':'전체',res:avg?avg.x.res:C.map(r=>r.x.res).join(' / '),key:C[0].a.key,y0:C[0].x.y,y1:C[C.length-1].x.y})}
+   else{const r=C[0];G.push({mk:r.mk,y:r.x.y,auto:r.txt,j:r.j,label:lb,sub:r.x.sub,res:r.x.res,key:r.a&&r.a.key,sx:r.x.sx,sw:r.x.sw,y0:r.x.y,y1:r.x.y})}});
+  G.forEach(g=>{const st=T.st[g.mk],txt=st!=null?st:g.auto,j=g.mk in T.jf?T.jf[g.mk]:g.j;M.push({...g,bi,page:b.page,x:g.sx!=null?g.sx:b.stdCx,w:g.sw!=null?g.sw:b.stdW,l:g.sx!=null?g.sx-14:(b.colL!=null?b.colL:b.stdL),r:g.sx!=null?g.sx+14:(b.colR!=null?b.colR:(b.pw||595)-24),text:txt,fail:j===false,j,check:txt==='✓'})})});
  const ng=M.filter(m=>m.j===false),filled=M.filter(m=>m.text),auto=ng.length?'불합격':filled.length&&filled.every(m=>m.j===true)?'합격':'';
  const res=T.res||auto,fl=[...new Set(ng.map(m=>m.label+(m.sub&&!/회$|평균/.test(m.sub)&&M.filter(x=>x.bi===m.bi).length>1?`(${m.sub})`:'')))];
  const pg=P.pages[0]||{w:595,h:842},cv=P.cover,my=cv.tblLow&&cv.boxTop&&cv.tblLow>cv.boxTop?(cv.tblLow+cv.boxTop)/2+12:pg.h-435;
@@ -82,7 +86,7 @@ function trpHTML(t){const C=trpC[t.id],has=wfFiles.some(f=>f.kind==='tr'&&f.orde
 // 기준 기입 PDF 저장 쪽 도구 (표지 메모 · 표지 판정 · 요약표 · 저장) — 통합 표 아래에 표시
 function trpFoot(t){const C=trpC[t.id];if(!C||C.P.scanned||!C.P.blocks||!C.P.blocks.length)return '';const T=trpT(t),pl=trpPlan(t,C.P);
  return ` <div class="trpo"><input id="trp_memo" placeholder="표지 메모" value="${esc(T.memo)}" oninput="trpMemo(this)"><select id="trp_res" onchange="trpRes(this)"><option value="">자동${pl.auto?' ('+pl.auto+')':''}</option><option${T.res==='합격'?' selected':''}>합격</option><option${T.res==='불합격'?' selected':''}>불합격</option></select><label><input type="checkbox" id="trp_sum"${T.sum?' checked':''} onchange="trpT(trs.find(x=>x.id==='${t.id}')).sum=this.checked;save()">요약표 1쪽</label></div>
- <div class="trpo"><button class="p" onclick="trpSave('${t.id}')">기준 기입 PDF 저장</button></div>`}
+ <div class="trpo"><button class="p" onclick="trpPreview('${t.id}')">미리보기</button><button class="p" onclick="trpSave('${t.id}')">기준 기입 PDF 저장</button></div>`}
 const trpBusy={};
 function trpCur(){return trs.find(x=>x.id===trCmpId)}
 function trpSt(inp){const t=trpCur();if(!t)return;const T=trpT(t),C=trpC[t.id],mk=inp.dataset.mk,m=C&&trpPlan({...t,trp:{...T,st:{}}},C.P).M.find(x=>x.mk===mk);if(m&&inp.value===m.auto)delete T.st[mk];else T.st[mk]=inp.value;save()}
@@ -101,3 +105,16 @@ async function trpSave(id){const t=trs.find(x=>x.id===id),C=t&&trpC[id];if(!C||C
  try{out=await A.trpStamp(C.b64,plan,{front})}catch(e){return uiAlert('PDF를 만들지 못했어요: '+(e.message||e))}
  const nm=(C.name||'시험성적서.pdf').replace(/\.pdf$/i,'')+'_기준.pdf',p=await A.trpSaveAs(out,nm);if(!p)return;
  if(pl.res){t.result=pl.res;t.fail=pl.res==='불합격'?pl.fl.join(', '):''}t.updated=now();save();render();trCmpRender();toast('저장했어요')}
+
+// 미리보기: 저장될 PDF와 똑같이 기준을 기입한 결과를 창으로 보여 줌 (저장 안 함)
+async function trpPreview(id){const t=trs.find(x=>x.id===id),C=t&&trpC[id];if(!C||C.P.scanned)return;if(!A.trpStamp)return uiAlert('데스크톱 앱에서만 사용할 수 있어요.');
+ const pl=trpPlan(t,C.P),front=trpT(t).sum?trpSumHTML(t,pl,C.P):null;let out;
+ try{out=await A.trpStamp(C.b64,{cover:pl.cover,marks:pl.marks},{front})}catch(e){return uiAlert('PDF를 만들지 못했어요: '+(e.message||e))}
+ let d=document.getElementById('trpvw');if(!d){d=document.createElement('dialog');d.id='trpvw';d.className='trpvw';document.body.appendChild(d)}
+ d.innerHTML='<div class="dh"><span>미리보기</span><button data-back onclick="this.closest(&quot;dialog&quot;).close()">✕</button></div><div class="pvb" id="trpvwb"></div>';
+ if(!d.open)d.showModal();
+ d.onkeydown=e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();d.close()}};
+ try{const doc=await pdfjsLib.getDocument({...trpOpt(),data:trpB(out)}).promise,box=document.getElementById('trpvwb'),W=Math.max(300,box.clientWidth-24);
+  for(let n=1;n<=doc.numPages;n++){const pg=await doc.getPage(n),v1=pg.getViewport({scale:1}),sc=W/v1.width,vp=pg.getViewport({scale:sc*(window.devicePixelRatio||1)});
+   const cv=document.createElement('canvas');cv.width=vp.width;cv.height=vp.height;cv.style.width=Math.round(v1.width*sc)+'px';box.appendChild(cv);await pg.render({canvasContext:cv.getContext('2d'),viewport:vp}).promise}
+  doc.destroy()}catch(e){uiAlert('미리보기를 만들지 못했어요: '+(e.message||e))}}

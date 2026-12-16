@@ -16,14 +16,14 @@ function tmPdf(t){const C=typeof trpC!=='undefined'?trpC[t.id]:null;if(!C||!C.P|
  const T=trpT(t),pl=trpPlan(t,C.P),jd=(t.qs&&t.qs.jd)||{},L=[];
  trpRows(t,C.P).forEach(({b,A},bi)=>{const lb=String(b.item||'').replace(/\(.*?\)/g,'').replace(/\s+/g,' ').trim()||b.title;
   b.rows.forEach((x,i)=>{const a=A[i],mk=b.page+':'+Math.round(x.y)+(x.cx?':'+x.cx:'');
-   const m=pl.M.find(m=>m.bi===bi&&m.mk===mk)||pl.M.find(m=>m.bi===bi&&m.sub===x.sub&&m.res===x.res)||pl.M.find(m=>m.bi===bi);
+   const m=pl.M.find(m=>m.bi===bi&&m.mk===mk)||pl.M.find(m=>m.bi===bi&&m.sub===x.sub&&m.res===x.res)||pl.M.find(m=>m.bi===bi&&m.y0!=null&&x.y<=m.y0+0.5&&x.y>=m.y1-0.5)||pl.M.find(m=>m.bi===bi&&(!a||!m.key||m.key===a.key))||pl.M.find(m=>m.bi===bi);
    const ap=a&&a.part?String(a.part).toUpperCase():'';
    const dir=(TM_DIR[ap]?ap:'')||tmDir(x.sub);
    const j0=a?(a.key in jd?jd[a.key]:trpJ(a,x.res)):null;
-   L.push({bi,label:lb,sub:x.sub||'',res:x.res||'',key:a?a.key:'',dir,mk:m?m.mk:mk,text:m?m.text:'',j:m?(m.mk in T.jf?T.jf[m.mk]:j0):j0,fast:!!(a&&a.fast),std:a?a.std:'',used:0})})});
+   L.push({bi,label:lb,sub:x.sub||'',res:x.res||'',key:a?a.key:'',dir,mk:m?m.mk:mk,text:m?m.text:'',j:m?(m.mk in T.jf?T.jf[m.mk]:j0):j0,fast:!!(a&&a.fast),std:a?a.std:'',used:0,grp:a&&a.grp||'',ali:!!(a&&a.row&&!tmN(lb).includes(tmN(a.row.item).replace(/\(.*?\)/g,''))&&tmAlias(a.row.item,lb))})})});
  return {C,L,pl}}
 const tmMarks=ls=>{const o=[],s=new Set();ls.forEach(l=>{if(l.mk&&!s.has(l.mk)){s.add(l.mk);o.push(l)}});return o};
-const tmPdfRes=ls=>[...new Set(ls.map(l=>l.res).filter(Boolean))].join(' / ');
+const tmPdfRes=ls=>{const v=[...new Set(ls.map(l=>l.res).filter(x=>x&&!/^[-–—]$/.test(String(x).trim())))];return v.join(' / ')};
 const tmMine=(r,L)=>L.filter(l=>!l.used&&(l.key===r.id||(!l.key&&!l.fast&&(tmN(l.label)===tmN(r.item)||tmAlias(l.label,r.item)))));
 // 방향별로 나눌지: 기준이 "경 … / 위 …", 저장 결과가 "경 x / 위 y", 또는 PDF에 경사·위사가 따로 있을 때
 function tmDirs(r,stored,mine){const sp=qsParts(r.std),pv=tmPV(stored),pd=[...new Set(mine.map(l=>l.dir).filter(Boolean))];
@@ -55,6 +55,14 @@ function tmRows(t){const q=t.qs&&t.qs.id&&qsGet(t.qs.id),f=q&&(q.fabrics.find(x=
  // 기준에 없는 PDF 줄: 같은 항목·같은 구분끼리 한 줄
  const G=new Map();L.filter(l=>!l.used).forEach(l=>{const g=l.bi+'|'+l.sub;if(!G.has(g))G.set(g,[]);G.get(g).push(l)});
  G.forEach(ls=>{const l=ls[0],J=ls.map(x=>x.j);out.push({item:l.label,div:l.dir?TM_DIR[l.dir]:l.sub,pdf:tmPdfRes(ls),std:'',unit:'',val:'',edit:0,marks:tmMarks(ls),j:J.includes(false)?false:J.length&&J.every(x=>x===true)?true:null,pdfOnly:1})});
+ out.forEach(r=>{if(r.pdfOnly)return;const why=[];
+  const ls=L.filter(l=>r.k&&(l.key===r.k)&&(!r.p||l.dir===r.p));
+  if(ls.some(l=>l.ali))why.push('이름이 달라 비슷한 항목으로 연결');
+  const vals=[...new Set(ls.filter(l=>!/^평균/.test(tmN(l.sub))).map(l=>tmN(l.res)).filter(v=>v&&!/^[-–—]$/.test(v)))];
+  if(vals.length>1&&!r.p)why.push('결과 값이 여러 개');
+  if(r.std&&!r.val&&!r.pdf)why.push('기준은 있는데 결과 없음');
+  if(r.val&&r.pdf&&!r.p&&tmN(r.val)!==tmN(r.pdf)&&!vals.includes(tmN(r.val))&&vals.length)why.push('결과와 시험결과가 다름');
+  r.unc=why.join(' · ')});
  return {rows:out,C,q,f}}
 function tmHTML(t){const {rows,q}=tmRows(t);
  const L=rows.filter(r=>!r.pdfOnly),ok=L.filter(r=>r.j===true).length,ng=L.filter(r=>r.j===false).length,pend=L.length-ok-ng;
@@ -65,7 +73,7 @@ function tmHTML(t){const {rows,q}=tmRows(t);
   const resC=r.edit?'<input data-k="'+esc(r.k)+'"'+(r.p?' data-p="'+r.p+'"':'')+' value="'+esc(r.val)+'" oninput="trCmpIn(this)">':'';
   const mk=r.marks.map(m=>'<input data-mk="'+esc(m.mk)+'" value="'+esc(m.text)+'" oninput="trpSt(this)">').join('');
   const canJ=r.edit||r.marks.length;
-  return '<tr class="'+(r.j===false?'x':'')+(r.sub?' sub':'')+'"><td class="l">'+(same?'':esc(r.item))+'</td><td class="l">'+esc(r.div||'')+'</td><td>'+esc(r.pdf)+'</td><td>'+esc(r.std||'')+'</td><td>'+esc(r.unit||'')+'</td><td>'+resC+'</td><td class="tmmk">'+mk+'</td>'+
+  return '<tr class="'+(r.j===false?'x':'')+(r.sub?' sub':'')+(r.unc?' tmu':'')+'"'+(r.unc?' title="'+esc(r.unc)+'"':'')+'>'+'<td class="l">'+(same?'':esc(r.item))+'</td><td class="l">'+esc(r.div||'')+'</td><td>'+esc(r.pdf)+'</td><td>'+esc(r.std||'')+'</td><td>'+esc(r.unit||'')+'</td><td>'+resC+'</td><td class="tmmk">'+mk+'</td>'+
    '<td data-j="'+esc(r.jk||'')+'"'+(canJ?' style="cursor:pointer" onclick="tmJ(this)" data-jk="'+esc(r.jk&&r.edit?r.jk:'')+'" data-mks="'+esc(r.marks.map(m=>m.mk).join('|'))+'"':'')+'>'+ox(r.j)+(r.manual?'<sup class="jdm">•</sup>':'')+'</td>'+
    '<td>'+(r.edit&&r.memo?'<input data-m="'+esc(r.memo)+'" value="'+esc(r.memoV)+'" oninput="trCmpMemo(this)">':'')+'</td><td class="l">'+(same?'':esc(r.method||''))+'</td></tr>'}).join('');
  return (typeof trpHTML==='function'?trpHTML(t):'')+(sum?'<div class="cmpsum '+(ng?'ng':!pend?'ok':'')+'" id="tc_sum">'+sum+'</div>':'')+
