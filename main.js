@@ -160,9 +160,9 @@ ipcMain.handle('owXlsx',async(e,q,sup,name)=>{const ExcelJS=require('exceljs');c
     if(n<5){const c1=cuts[n];if(c1<=12){for(let c=c1;c<=12;c++){ws.getCell(4,c).border={};ws.getCell(5,c).border={}}}}
   }
   // 오더 정보
-  ws.getRow(7).height=23;ws.getRow(8).height=23;ws.getRow(9).height=6;
+  ws.getRow(7).height=23;ws.getRow(8).height=23;ws.getRow(9).height=0.1;ws.getRow(9).hidden=true;
   mg('A7','LI NO.');mg('B7',q.liNo||'');mg('C7','원발주처');mg('D7',q.client||'');mg('E7','납기일',{font:{size:8.5}});mg('F7',q.due||'');mg('G7:G8','납품처');mg('H7:L8',q.dest||'',{font:{size:12,bold:true}});
-  mg('A8','PO NO.');mg('B8',q.poNo||'');mg('C8','담당자');mg('D8',q.manager||'');mg('E8','참조',{font:{size:8.5}});mg('F8',q.ref||'');
+  mg('A8','PO NO.');mg('B8',q.poNo||'');mg('C8','담당자');mg('D8',q.manager||'',{font:{size:8}});mg('E8','참조',{font:{size:8.5}});mg('F8',q.ref||'',{font:{size:8}});
   // 품명 · 가공구분
   ws.getRow(10).height=24;
   mg('A10','품명');mg('B10:E10',q.item||'',{font:{bold:true}});mg('F10','가공구분');mg('G10:L10',q.procName||'',{font:{bold:true}});

@@ -10,7 +10,8 @@ const OW_ROWS=8;
 function normOw(x){x=x&&typeof x==='object'?x:{};const s=k=>String(x[k]??'');
  return {id:String(x.id||uid()),orderId:s('orderId'),processId:s('processId'),date:s('date'),to:s('to'),liNo:s('liNo'),poNo:s('poNo'),origin:s('origin'),manager:s('manager'),due:s('due'),ref:s('ref'),dest:s('dest'),item:s('item'),procType:s('procType'),
   lines:(Array.isArray(x.lines)?x.lines:[]).map(l=>({color:String(l&&l.color||''),qty:+(l&&l.qty)||0,unit:String(l&&l.unit||'YD'),memo:String(l&&l.memo||'')})),
-  notes:s('notes'),info:s('info'),remarks:s('remarks'),mark:x.mark==null?'별도발송\n\nMADE IN KOREA':s('mark'),terms:x.terms==null?OW_TERMS:s('terms'),supplierId:s('supplierId'),sup:x.sup&&typeof x.sup==='object'?x.sup:null,sign:(a=>a&&a.length?a:null)(owSignClean(x.sign)),updated:s('updated')}}
+  notes:s('notes'),info:s('info'),remarks:s('remarks'),mark:x.mark==null?'별도발송\n\nMADE IN KOREA':s('mark'),terms:x.terms==null?OW_TERMS:s('terms'),supplierId:s('supplierId'),sup:x.sup&&typeof x.sup==='object'?x.sup:null,sign:(a=>a&&a.length?a:null)(owSignClean(x.sign)),fs:owFsClean(x.fs),updated:s('updated')}}
+function owFsClean(f){const o={};if(f&&typeof f==='object')for(const k in f){const v=+f[k];if(v>=5&&v<=30)o[k]=Math.round(v*2)/2}return o}
 const owSignLoad=r=>{const s=r&&!Array.isArray(r)?owSignClean(r.owSign):null;if(s&&s.length)owSign=s};
 const owLoad=r=>{const a=r&&!Array.isArray(r)?r.outsourceRequests:null;owReqs=Array.isArray(a)?a.filter(x=>x&&typeof x==='object').map(normOw):[];owSign=OW_SIGN_DEF.slice();owSignLoad(r)};
 const owPayload=()=>({outsourceRequests:owReqs,owSign});
@@ -33,7 +34,7 @@ const owTa=(k,lab,rows,ph='',cls='w')=>`<label class="${cls}">${lab}<textarea ro
 function owEditor(){edMark(owEd);const e=owEd,o=orders.find(x=>x.id===e.orderId),pi=o?o.procs.findIndex(p=>p.id===e.processId):-1,p=pi>=0?o.procs[pi]:null;
  $('owe_wrap').innerHTML=`<div class="card"><div style="display:flex;gap:8px;align-items:center;margin-bottom:12px"><button data-back onclick="owBack()">◀ 목록</button>${o?`<span class="muted">연결: <b>${esc(o.no)}</b>${p?` · <span style="color:${pcol(pi)};font-weight:bold">${pi+1}. ${esc(p.name)} / ${esc(p.vendor)}</span>`:''}</span> <button class="mini" onclick="pv='${o.id}';owEd=null;go('prod')">오더 보기</button>`:''}<span style="flex:1"></span>${e._new?'':`<button class="d" onclick="owDel()">삭제</button>`}<button onclick="owOut('preview')">미리보기</button><button onclick="owOut('print')">인쇄</button><button onclick="owOut('xlsx')">엑셀 저장</button><button onclick="owOut('pdf')">PDF 저장</button><button class="p" onclick="owSave()">저장</button></div>
  <div class="ows-wrap">${owSheet(e,true)}</div></div>`;
- $('owe_wrap').querySelectorAll('textarea').forEach(t=>{if(!t.closest('.mk'))owGrow(t)});owFit()}
+ $('owe_wrap').querySelectorAll('textarea').forEach(t=>{if(!t.closest('.mk'))owGrow(t)});owFit();owFitMR();owFsU.length=0;owFsR.length=0;owFsHide()}
 function owFit(){const w=$('owe_wrap').querySelector('.ows-wrap'),s=w&&w.querySelector('.ows');if(!w||!s)return;s.style.zoom='';const a=w.clientWidth-20;if(s.offsetWidth>a)s.style.zoom=(a/s.offsetWidth).toFixed(4)}
 if(!window._owFitR){window._owFitR=1;addEventListener('resize',()=>{if(typeof owEd!=='undefined'&&owEd)owFit()})}
 function owSgHTML(){const a=owEd.sign||(owEd.sign=owSign.slice()),n=a.length;return a.map((t,i)=>`<span class="sgc"><input value="${esc(t)}" oninput="owEd.sign[${i}]=this.value">${n>1?`<button type="button" title="삭제" onclick="owSgDel(${i})">✕</button>`:''}</span>`).join('')+(n<OW_SIGN_MAX?`<button type="button" class="sga" title="추가" onclick="owSgAdd()">+</button>`:'')}
@@ -76,12 +77,15 @@ html,body{margin:0;padding:0}
 .ows .sga{right:-.4mm;top:32.4mm;border:.6pt solid #9aa3ad;background:#fff;border-radius:2px;padding:0 4px;font-size:8pt;line-height:1.4;cursor:pointer}
 .ows .tb{left:0;width:194.48mm}
 .ows .t1{top:55.46mm;height:16.33mm}
-.ows .t2{top:73.94mm}
+.ows .t2{top:71.79mm}
+.ows .t2 tr.it td{border-top:none}
 .ows td{border:.8pt solid #000;padding:0 1mm;text-align:center;vertical-align:middle;overflow:hidden;word-break:keep-all;overflow-wrap:normal}
 .ows td.lb{padding:0;white-space:nowrap}
 .ows td.tl{text-align:left;vertical-align:top;padding:1mm 1.2mm}
 .ows .t1 tr{height:8.17mm}
 .ows .t1 td.sm{font-size:8.5pt}
+.ows .t1 td.mr{font-size:8pt;padding:0 .4mm}
+.ows .t1 td.mr textarea,.ows .t1 td.mr .nt{white-space:pre;word-break:normal;text-align:center}
 .ows .t1 td.dst,.ows .t1 td.dst input{font-size:11.9pt}
 .ows .t2 tr.it{height:8.4mm}
 .ows .t2 tr.ch{height:6.42mm}
@@ -96,6 +100,8 @@ html,body{margin:0;padding:0}
 .ows .cl{display:grid;grid-template-columns:38% 22.8% 16.6% 22.6%;align-items:start;min-height:5.6mm;position:relative}
 .ows .cl>div{padding:.6mm .8mm;text-align:center;min-width:0;word-break:break-all}
 .ows .clh{min-height:0}
+.ows .cl.clm{align-items:center;height:100%;min-height:0}
+.ows .cl.clm>div{padding:0 .8mm}
 .ows .lines{padding-top:4mm}
 .ows .nt{white-space:pre-wrap;word-break:break-all;text-align:left}
 .ows .inf .nt{line-height:1.75}
@@ -108,6 +114,9 @@ html,body{margin:0;padding:0}
 .ows.ed input,.ows.ed textarea,.ows.ed select{font:inherit;color:inherit;text-align:inherit;border:0;border-radius:2px;background:transparent;padding:0;margin:0;width:100%;min-width:0;outline:none;box-shadow:none}
 .ows.ed input:hover,.ows.ed textarea:hover,.ows.ed select:hover{background:#f3f7fc}
 .ows.ed input:focus,.ows.ed textarea:focus,.ows.ed select:focus{background:#fffbe6;box-shadow:inset 0 0 0 1px #2271b1}
+.ows td.vm{position:relative}
+.ows td.vm>textarea{position:absolute;left:1mm;right:1mm;top:50%;transform:translateY(-50%);width:auto}
+.ows td.vm>b,.ows td>b.it{display:block}
 .ows.ed textarea{display:block;resize:none;overflow:hidden;white-space:pre-wrap;line-height:inherit}
 .ows.ed select{text-align-last:center}
 .ows.ed input[type=date]{text-align:center;font-size:9pt}
@@ -122,6 +131,7 @@ html,body{margin:0;padding:0}
 .ows.ed .ft select{font-weight:bold;font-size:10.2pt;text-align-last:right;width:auto;max-width:80mm}
 .ows.ed .warn{margin-left:2mm}
 .ows-wrap{overflow:hidden;padding:10px;background:#e9ecf1;border-radius:6px}
+.owfsb{position:fixed;display:none;gap:2px;z-index:99998;background:#fff;border:1px solid #c3c4c7;border-radius:4px;padding:1px;box-shadow:0 1px 4px rgba(0,0,0,.15)}.owfsb button{border:0;background:#fff;padding:1px 6px;font-size:11px;line-height:1.4;border-radius:3px}.owfsb button:hover{background:#eef3fa}
 .ows-wrap .ows{margin:0 auto;box-shadow:0 1px 6px rgba(0,0,0,.18)}
 `;
 const owKoDate=s=>{const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(String(s||''));return m?`${m[1]}년 ${+m[2]}월 ${+m[3]}일`:String(s||'')};
@@ -129,13 +139,14 @@ const owGrow=el=>{el.style.height='auto';el.style.height=el.scrollHeight+'px'};
 function owSheet(r,ed){const S=r.sup||supSnap(sups.find(x=>x.id===r.supplierId)||defSup())||{},E=v=>esc(v),br=v=>E(v).replace(/\r?\n/g,'<br>'),u=(r.lines[0]||{}).unit||'YD';
  const sg=owSignOf(r),n=sg.length,tot=num(r.lines.filter(l=>l.unit===u).reduce((a,l)=>a+(+l.qty||0),0));
  // 값 칸: 작성 화면이면 같은 자리에 입력칸
- const inp=k=>ed?`<input value="${E(r[k])}" oninput="owEd['${k}']=this.value">`:`<span>${E(r[k])}</span>`;
- const ta=k=>ed?`<textarea rows="1" oninput="owEd['${k}']=this.value;owGrow(this)">${E(r[k])}</textarea>`:`<div class="nt">${br(r[k])}</div>`;
- const date=(k,ko)=>ed?`<input type="date" value="${E(r[k])}" oninput="owEd['${k}']=this.value">`:`<span>${E(ko?owKoDate(r[k]):r[k])}</span>`;
- const lines=r.lines.map((l,i)=>ed?`<div class="cl" ${dsRow('ow',i)}>${dsH('ow',i,'owMvLineTo',[],r.lines.length)}<div><input value="${E(l.color)}" oninput="owEd.lines[${i}].color=this.value"></div><div><input inputmode="numeric" value="${l.qty?num(l.qty):''}" oninput="this.value=fmtN(this.value);owEd.lines[${i}].qty=+this.value.replace(/,/g,'')||0;owTotUpd()"></div><div><select onchange="owEd.lines[${i}].unit=this.value;owTotUpd()">${[...new Set([...UNITS,l.unit])].map(x=>`<option${x===l.unit?' selected':''}>${x}</option>`).join('')}</select></div><div><input value="${E(l.memo)}" oninput="owEd.lines[${i}].memo=this.value"></div><button type="button" class="lx" title="삭제" onclick="owEd.lines.splice(${i},1);owEditor()">✕</button></div>`
-  :`<div class="cl"><div>${E(l.color)}</div><div>${l.qty?num(l.qty):''}</div><div>${l.qty||l.color?E(l.unit):''}</div><div>${E(l.memo)}</div></div>`).join('');
- const sgHead=sg.map((t,i)=>`<td class="rel">${ed?`<input value="${E(t)}" oninput="owEd.sign[${i}] =this.value">`:E(t)}${ed&&n>1?`<button type="button" class="sgx" title="삭제" onclick="owSgDel(${i})">✕</button>`:''}</td>`).join('');
- const sup=ed?`<select onchange="owSupPick(this.value)">${sups.length?'':'<option value="">(설정 › 공급자)</option>'}${sups.map(s=>`<option value="${s.id}"${s.id===r.supplierId?' selected':''}>${E(s.name||'(상호 없음)')}</option>`).join('')}</select>`:E(S.name||'');
+ const F=k=>{const v=r.fs&&r.fs[k];return v?` style="font-size:${v}pt"`:''};
+ const inp=k=>ed?`<input data-fk="${k}"${F(k)} value="${E(r[k])}" oninput="owEd['${k}']=this.value">`:`<span${F(k)}>${E(r[k])}</span>`;
+ const ta=k=>ed?`<textarea data-fk="${k}"${F(k)} rows="1" oninput="owEd['${k}']=this.value;owGrow(this)">${E(r[k])}</textarea>`:`<div class="nt"${F(k)}>${br(r[k])}</div>`;
+ const date=(k,ko)=>ed?`<input data-fk="${k}"${F(k)} type="date" value="${E(r[k])}" oninput="owEd['${k}']=this.value">`:`<span${F(k)}>${E(ko?owKoDate(r[k]):r[k])}</span>`;
+ const lines=r.lines.map((l,i)=>ed?`<div class="cl" ${dsRow('ow',i)}>${dsH('ow',i,'owMvLineTo',[],r.lines.length)}<div><input data-fk="L${i}.color"${F('L'+i+'.color')} value="${E(l.color)}" oninput="owEd.lines[${i}].color=this.value"></div><div><input data-fk="L${i}.qty"${F('L'+i+'.qty')} inputmode="numeric" value="${l.qty?num(l.qty):''}" oninput="this.value=fmtN(this.value);owEd.lines[${i}].qty=+this.value.replace(/,/g,'')||0;owTotUpd()"></div><div><select data-fk="L${i}.unit"${F('L'+i+'.unit')} onchange="owEd.lines[${i}].unit=this.value;owTotUpd()">${[...new Set([...UNITS,l.unit])].map(x=>`<option${x===l.unit?' selected':''}>${x}</option>`).join('')}</select></div><div><input data-fk="L${i}.memo"${F('L'+i+'.memo')} value="${E(l.memo)}" oninput="owEd.lines[${i}].memo=this.value"></div><button type="button" class="lx" title="삭제" onclick="owEd.lines.splice(${i},1);owEditor()">✕</button></div>`
+  :`<div class="cl"><div${F('L'+i+'.color')}>${E(l.color)}</div><div${F('L'+i+'.qty')}>${l.qty?num(l.qty):''}</div><div${F('L'+i+'.unit')}>${l.qty||l.color?E(l.unit):''}</div><div${F('L'+i+'.memo')}>${E(l.memo)}</div></div>`).join('');
+ const sgHead=sg.map((t,i)=>`<td class="rel">${ed?`<input data-fk="sign.${i}"${F('sign.'+i)} value="${E(t)}" oninput="owEd.sign[${i}] =this.value">`:`<span${F('sign.'+i)}>${E(t)}</span>`}${ed&&n>1?`<button type="button" class="sgx" title="삭제" onclick="owSgDel(${i})">✕</button>`:''}</td>`).join('');
+ const sup=ed?`<select data-fk="supplier"onchange="owSupPick(this.value)">${sups.length?'':'<option value="">(설정 › 공급자)</option>'}${sups.map(s=>`<option value="${s.id}"${s.id===r.supplierId?' selected':''}>${E(s.name||'(상호 없음)')}</option>`).join('')}</select>`:`<span${F('supplier')}>${E(S.name||'')}</span>`;
  const cg='<colgroup><col style="width:6.724%"><col style="width:13.32%"><col style="width:8.323%"><col style="width:11.539%"><col style="width:6.905%"><col style="width:17.209%"><col style="width:11.83%"><col style="width:24.15%"></colgroup>';
  return `<div class="ows${ed?' ed':''}">
 <div class="logo ab"><b>LEEJO</b><i>1991</i></div>
@@ -145,16 +156,16 @@ function owSheet(r,ed){const S=r.sup||supSnap(sups.find(x=>x.id===r.supplierId)|
 <table class="sg ab"${ed?' id="owsg"':''}><colgroup><col style="width:10.38%"><col span="${n}"></colgroup><tr class="sn"><td rowspan="2" class="lb">결<br>재</td>${sgHead}</tr><tr class="sb">${sg.map(()=>'<td></td>').join('')}</tr></table>${ed&&n<OW_SIGN_MAX?'<button type="button" class="sga ab" title="추가" onclick="owSgAdd()">+</button>':''}
 <table class="tb t1 ab">${cg}
 <tr><td class="lb">LI NO.</td><td>${inp('liNo')}</td><td>원발주처</td><td>${inp('origin')}</td><td class="sm">납기일</td><td>${date('due',false)}</td><td rowspan="2">납품처</td><td rowspan="2" class="dst"><b>${inp('dest')}</b></td></tr>
-<tr><td class="lb">PO NO.</td><td>${inp('poNo')}</td><td>담당자</td><td>${ta('manager')}</td><td class="sm">참조</td><td>${ta('ref')}</td></tr>
+<tr><td class="lb">PO NO.</td><td>${inp('poNo')}</td><td>담당자</td><td class="mr vm">${ta('manager')}</td><td class="sm">참조</td><td class="mr vm">${ta('ref')}</td></tr>
 </table>
 <table class="tb t2 ab">${cg}
 <tr class="it"><td class="lb">품명</td><td colspan="4"><b class="it">${inp('item')}</b></td><td>가공구분</td><td colspan="2"><b class="it">${inp('procType')}</b></td></tr>
 <tr class="ch"><td colspan="6"><div class="cl clh"><div>COLOR</div><div>수량</div><div>단위</div><div>비고</div></div></td><td colspan="2">작업, 주의 사항</td></tr>
 <tr class="cb"><td colspan="6" style="padding:0;position:relative"><div class="lines"${ed?' id="owlines"':''}>${lines}</div>${ed?`<div class="hin"><button type="button" onclick="owEd.lines.push({color:'',qty:0,unit:(owEd.lines[owEd.lines.length-1]||{}).unit||'YD',memo:''});owEditor()">+ 추가</button>${r.lines.length>OW_ROWS?`<span class="warn">COLOR가 ${OW_ROWS}줄을 넘으면 칸이 늘어나요</span>`:''}</div>`:''}</td><td colspan="2" rowspan="3" class="tl">${ta('notes')}</td></tr>
-<tr class="tt2"><td colspan="2">TOTAL</td><td${ed?' id="owtot"':''}>${tot}</td><td>${E(u)}</td><td colspan="2"></td></tr>
+<tr class="tt2"><td colspan="6" style="padding:0"><div class="cl clm"><div>TOTAL</div><div${ed?' id="owtot"':''}>${tot}</div><div>${E(u)}</div><div></div></div></td></tr>
 <tr class="inf"><td colspan="6" class="tl">${ta('info')}</td></tr>
 <tr class="bh"><td colspan="6">비 고</td><td colspan="2">SHIPPING MARK</td></tr>
-<tr class="bb"><td colspan="6" class="tl">${ta('remarks')}</td><td colspan="2" rowspan="2" style="position:relative"><div class="mk">${ed?`<textarea oninput="owEd.mark=this.value">${E(r.mark)}</textarea>`:br(r.mark)}</div></td></tr>
+<tr class="bb"><td colspan="6" class="tl">${ta('remarks')}</td><td colspan="2" rowspan="2" style="position:relative"><div class="mk"${ed?'':F('mark')}>${ed?`<textarea data-fk="mark"${F('mark')} oninput="owEd.mark=this.value">${E(r.mark)}</textarea>`:br(r.mark)}</div></td></tr>
 <tr class="tm"><td colspan="6">${ta('terms')}</td></tr>
 </table>
 <div class="ft ab">${sup}</div>
@@ -164,3 +175,22 @@ async function owOut(mode){const r=owClean(owEd),fs=v=>String(v||'').replace(/[\
  try{if(mode==='pdf'){const p=await A.stmtPDF(owHTML(r),nm+'.pdf');if(p)toast('PDF 저장: '+p)}else if(mode==='preview'){await A.stmtPreview(owHTML(r),nm)}else if(mode==='xlsx'){const p=await A.owXlsx({vendor:r.to,date:r.date,liNo:r.liNo,client:r.origin,due:r.due,dest:r.dest,poNo:r.poNo,manager:r.manager,ref:r.ref,item:r.item,procName:r.procType,sign:owSignOf(r),lines:r.lines.map(l=>({color:l.color,qty:l.qty||'',unit:l.unit,note:l.memo})),shrink:'',src:'',work:r.notes,notes:r.info,memo:r.remarks,mark:r.mark,terms:r.terms},r.sup||supSnap(defSup()),nm+'.xlsx');if(p)toast('엑셀 저장: '+p)}
   else await A.stmtPrint(owHTML(r))}catch(e){uiAlert('출력 실패: '+(e.message||e))}}
 (function(){const st=document.createElement('style');st.textContent=OW_CSS;document.head.appendChild(st)})();
+// 글자 크기: 입력칸에 포커스가 있으면 작은 A− / A+ (또는 Ctrl+Shift+, / .)로 그 칸의 글자 크기를 0.5pt씩 바꿈. 의뢰서마다 fs{칸:pt}로 저장되어 미리보기·인쇄·PDF에도 적용
+let owFsEl=null,owFsBarEl=null;const owFsU=[],owFsR=[];
+function owFsBar(){if(owFsBarEl)return owFsBarEl;const b=document.createElement('div');b.className='owfsb';b.innerHTML='<button type="button" data-d="-0.5">A−</button><button type="button" data-d="0.5">A+</button>';b.addEventListener('mousedown',e=>e.preventDefault());b.addEventListener('click',e=>{const t=e.target.closest('button');if(t)owFsStep(+t.dataset.d)});document.body.appendChild(b);return owFsBarEl=b}
+function owFsShow(el){owFsEl=el;const b=owFsBar(),r=el.getBoundingClientRect();b.style.display='flex';const w=b.offsetWidth;b.style.left=Math.max(4,Math.min(innerWidth-w-4,r.right-w))+'px';b.style.top=Math.max(4,r.top-b.offsetHeight-2)+'px'}
+function owFsHide(){if(owFsBarEl)owFsBarEl.style.display='none';owFsEl=null}
+function owFsStep(d){const el=owFsEl;if(!el||!owEd||!el.isConnected)return;const k=el.dataset.fk,fs=owEd.fs||(owEd.fs={});
+ const cur=fs[k]||Math.round(parseFloat(getComputedStyle(el).fontSize)*72/96*2)/2,nx=Math.min(30,Math.max(5,Math.round((cur+d)*2)/2));if(nx===cur)return;
+ owFsU.push({k,prev:fs[k],val:el.value});owFsR.length=0;fs[k]=nx;el.style.fontSize=nx+'pt';if(el.tagName==='TEXTAREA'&&!el.closest('.mk'))owGrow(el);owFsShow(el)}
+function owFsUndo(redo){const from=redo?owFsR:owFsU,to=redo?owFsU:owFsR,a=from[from.length-1];if(!a||!owEd)return false;
+ const el=[...document.querySelectorAll('#owe_wrap [data-fk]')].find(x=>x.dataset.fk===a.k);if(!redo&&el&&el.value!==a.val)return false;
+ from.pop();to.push(a);const fs=owEd.fs||(owEd.fs={});if(redo)fs[a.k]=a.next;else{a.next=fs[a.k];if(a.prev==null)delete fs[a.k];else fs[a.k]=a.prev}
+ if(el){el.style.fontSize=fs[a.k]?fs[a.k]+'pt':'';if(el.tagName==='TEXTAREA'&&!el.closest('.mk'))owGrow(el);if(owFsEl===el)owFsShow(el)}return true}
+document.addEventListener('focusin',e=>{const t=e.target;if(t instanceof Element&&t.matches('#owe_wrap .ows.ed [data-fk]'))owFsShow(t)}); 
+document.addEventListener('focusout',e=>{const t=e.target;if(t instanceof Element&&t.matches('#owe_wrap .ows.ed [data-fk]'))setTimeout(()=>{if(owFsEl===t&&document.activeElement!==t)owFsHide()},0)});
+document.addEventListener('keydown',e=>{if(!owEd||!document.querySelector('#owe_wrap .ows.ed'))return;const k=e.key.toLowerCase();
+ if((e.ctrlKey||e.metaKey)&&e.shiftKey&&!e.altKey&&(e.code==='Comma'||e.code==='Period')){if(owFsEl){e.preventDefault();e.stopImmediatePropagation();owFsStep(e.code==='Comma'?-0.5:0.5)}return}
+ if((e.ctrlKey||e.metaKey)&&!e.altKey&&(k==='z'||k==='y')){const redo=k==='y'||e.shiftKey;if(owFsUndo(redo)){e.preventDefault();e.stopImmediatePropagation()}}},true);
+// 담당자·참조: 이름 1줄 + 전화번호 1줄이 되도록 칸에 넘치면 글자 크기를 줄임
+function owFitMR(){document.querySelectorAll('#owe_wrap .ows td.mr, .ows td.mr').forEach(td=>{const el=td.querySelector('textarea,.nt');if(!el)return;const fk=el.dataset&&el.dataset.fk;if(fk&&owEd&&owEd.fs&&owEd.fs[fk]&&el.tagName==='TEXTAREA')return;let f=parseFloat(getComputedStyle(el).fontSize),n=0;while(el.scrollWidth>el.clientWidth+1&&f>7&&n++<20){f-=0.5;el.style.fontSize=f+'px'}})}
