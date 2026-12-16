@@ -112,6 +112,29 @@ async function readPdf(pdfjs,bytes,opt){const doc=await pdfjs.getDocument({...(o
 function mkeys(s){s=nz(s).toUpperCase();const o=new Set();let m;const re=/(?:KS[A-Z]?|ISO|AATCC|ASTM)(?:ISO)?(105)?([A-Z]\d{2}|\d{2,5})/g;
  while((m=re.exec(s)))o.add(m[1]&&/^[A-Z]/.test(m[2])?m[2]:m[1]?'105':m[2]);return o}
 const KW=[['질량','중량','무게'],['밀도'],['조직'],['인장'],['인열'],['파열'],['일광','내광'],['세탁견뢰'],['땀'],['마찰'],['승화'],['드라이','드라이클리닝'],['내수','정수압'],['발수','습윤저항','스프레이'],['ph'],['혼용'],['수축','치수변화'],['통기'],['두께'],['폭'],['포름알데'],['신도','신장'],['난연','방염'],['잔염'],['탄화']];
+// ===== 시험항목 이름 별칭 (같은 시험을 성적서·품질 기준이 다른 이름으로 적을 때 하나로 봄) =====
+// 한 줄 = 같은 시험. 공백·괄호는 무시하고 비교. 새 별칭은 해당 줄에 추가하거나 줄을 새로 넣으면 됨.
+const TR_ALIAS=[
+ ['발수도','표면습윤저항성','표면습윤저항','스프레이시험','발수성'],
+ ['일광견뢰도','내광견뢰도'],
+ ['질량','단위면적당질량','평량','무게','중량'],
+ ['밀도','직물밀도','올수','경사밀도','위사밀도'],
+ ['인장강도','인장강력'],
+ ['인열강도','인열강력'],
+ ['파열강도','파열강력'],
+ ['치수변화율','수축률','세탁치수변화율'],
+ ['내수도','내수압','정수압'],
+ ['마찰견뢰도','마찰염색견뢰도'],
+ ['세탁견뢰도','세탁염색견뢰도'],
+ ['땀견뢰도','땀염색견뢰도'],
+ ['드라이클리닝견뢰도','드라이견뢰도'],
+ ['혼용률','혼용율','섬유혼용률','조성섬유'],
+];
+const alN=s=>nz(s).toLowerCase().replace(/\(.*?\)/g,'').replace(/[\[\]{}<>·,.:;\/-]/g,'');
+const ALIAS_IX=(()=>{const m=new Map();TR_ALIAS.forEach((g,i)=>g.forEach(a=>m.set(alN(a),i)));return m})();
+// 이름 → 별칭 묶음 번호 (-1: 없음). 정확히 같거나, 별칭으로 시작/포함하면 그 묶음
+function aliasOf(s){const n=alN(s);if(!n)return -1;if(ALIAS_IX.has(n))return ALIAS_IX.get(n);let best=-1,bl=0;ALIAS_IX.forEach((i,a)=>{if(a.length>bl&&(n.includes(a)||a.includes(n)&&n.length>=2)){best=i;bl=a.length}});return best}
+const aliasSame=(a,b)=>{const x=aliasOf(a);return x>=0&&x===aliasOf(b)};
 const KW_FLAME=22,KW_MET=23;// 22 난연/방염 · 23 잔염 · 24 탄화
 const kws=s=>{s=nz(s).toLowerCase().replace(/\(.*?\)/g,'');const o=new Set();KW.forEach((g,i)=>{if(g.some(w=>s.includes(w.toLowerCase())))o.add(i)});if(s.includes('세탁')&&!s.includes('견뢰')&&!s.includes('치수')&&!s.includes('수축'))o.add(7);return o};
 // 구분 키: 경사/경사방향/경 → 경, 위사 → 위, 건/습, 변퇴색 → 변퇴, (오염) 면 → 오염면
@@ -121,7 +144,7 @@ const PK={경:'경',위:'위',건:'건',습:'습'};
 function matchRows(b,rows){const bk=mkeys(b.method),bw=kws(b.item||b.title);let best=[],bs=0;const bm=[...bw].filter(x=>x>=KW_MET);
  rows.forEach(r=>{const rk=mkeys(r.method),rw=kws(r.item);kws(r.div).forEach(x=>{if(x>=KW_FLAME)rw.add(x)});let s=0;if([...bw].some(x=>rw.has(x)))s+=2;
   // 방염시험의 잔염시간 ↔ 난연성 — 잔염시간 · 탄화길이 ↔ 탄화거리 (지표가 서로 다르면 연결 안 함)
-  const rm=[...rw].filter(x=>x>=KW_MET);if(bm.length&&rm.length){if(bm.some(x=>rm.includes(x)))s+=2;else return}if(bk.size&&[...rk].some(x=>bk.has(x)))s+=1;if(nz(r.item)&&nz(b.item).includes(nz(r.item).replace(/\(.*?\)/g,'')))s+=1;
+  const rm=[...rw].filter(x=>x>=KW_MET);if(bm.length&&rm.length){if(bm.some(x=>rm.includes(x)))s+=2;else return}if(bk.size&&[...rk].some(x=>bk.has(x)))s+=1;if(nz(r.item)&&nz(b.item).includes(nz(r.item).replace(/\(.*?\)/g,'')))s+=1;else if(aliasSame(r.item,b.item||b.title))s+=1;
   if(s>=2){if(s>bs){bs=s;best=[r]}else if(s===bs)best.push(r)}});return best}
 // 블록의 각 줄에 {key 결과 저장 키, std 기준, part}
 function assign(b,rows,parts,fast){const R=matchRows(b,rows),out=b.rows.map(()=>null);
@@ -143,5 +166,5 @@ function fmt(std,ok,fast){let s=T(std).replace(/,(?=\d{3})/g,',');if(!s||s==='-'
  if((m=s.match(/^(-?[\d.]+)\s*[-~]\s*(-?[\d.]+)\s*급?$/)))return fast||/급/.test(s)?`${m[1]}-${m[2]} ↑`:`${m[1]}-${m[2]}`;
  if(/^±/.test(s))return s.replace(/\s+/g,'');
  if(!/\d/.test(s)&&ok===true)return '✓';return s.length>14?s.slice(0,14)+'…':s}
-const api={nz,toLines,segs,parse,parseCover,parseResults,readPdf,mkeys,kws,dk,matchRows,assign,fmt,val};
+const api={TR_ALIAS,aliasOf,aliasSame,nz,toLines,segs,parse,parseCover,parseResults,readPdf,mkeys,kws,dk,matchRows,assign,fmt,val};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else G.TRP=api})(typeof window!=='undefined'?window:globalThis);

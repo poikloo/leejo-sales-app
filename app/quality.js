@@ -41,11 +41,11 @@ table.qst tr.r{cursor:pointer}table.qst tr.r:hover td{background:#f7f9fc}table.q
 .qsir{max-height:62vh;overflow:auto}
 .qsfile{cursor:pointer;margin-left:0}.qsmemo{font-size:12px;margin-top:6px;white-space:pre-wrap;color:#333}.qsapx{margin-bottom:12px}.qsapx b{display:block;font-size:12px;margin-bottom:4px}.qsapxt{font-size:12px;background:#f7f9fc;padding:8px;border-radius:6px;white-space:pre-wrap;margin:4px 0 0}
 .qsempty{background:#fff;border-radius:10px;padding:50px 20px;text-align:center;color:#777;box-shadow:0 1px 3px #0001}
-#p_testrpt.cmpon #trlw{display:grid;grid-template-columns:minmax(0,1fr) minmax(420px,46%);gap:14px;align-items:start}#p_testrpt:not(.on){display:none!important}
+#p_testrpt.cmpon #trlw{display:grid;grid-template-columns:minmax(0,1fr) minmax(560px,64%);gap:14px;align-items:start}#p_testrpt:not(.on){display:none!important}
 #trcmp{display:none;position:sticky;top:0;max-height:calc(100vh - 110px);overflow:auto}#p_testrpt.cmpon #trcmp{display:block}
 #trcmp .hd{display:flex;align-items:center;gap:8px;margin-bottom:6px}#trcmp .hd b{font-size:15px;flex:1}
 .cmpsum{border-radius:6px;padding:8px 10px;margin:8px 0;font-weight:bold;font-size:12px;background:#eef2f6}.cmpsum.ng{background:#fdecea;color:#c0392b}.cmpsum.ok{background:#e6f4ea;color:#1e7e34}
-table.qst tr.x td{background:#fdecea}.cmpwrap{overflow-x:auto;max-width:100%}table.cmpt{min-width:796px;table-layout:fixed}table.cmpt tr.sub td{border-top:1px dashed #e3e7ec;font-size:12px}table.cmpt tr.sub td:nth-child(2){padding-left:14px;text-align:left}.jdm{color:#8a94a0;font-size:9px;margin-left:1px}.cmpo{color:#1e7e34;font-weight:bold}.cmpx{color:#c0392b;font-weight:bold}table.qst input{width:100%;box-sizing:border-box;padding:3px 4px;text-align:center;font-size:12px}
+table.qst tr.x td{background:#fdecea}.cmpwrap{overflow-x:auto;max-width:100%}table.cmpt{min-width:796px;table-layout:fixed}table.cmpt tr.sub td{border-top:1px dashed #e3e7ec;font-size:12px}table.cmpt tr.sub td:nth-child(2){padding-left:14px;text-align:left}table.trmg{min-width:852px}table.trmg td{vertical-align:middle}table.trmg td.tmmk input+input{margin-top:2px}.jdm{color:#8a94a0;font-size:9px;margin-left:1px}.cmpo{color:#1e7e34;font-weight:bold}.cmpx{color:#c0392b;font-weight:bold}table.qst input{width:100%;box-sizing:border-box;padding:3px 4px;text-align:center;font-size:12px}
 #trcmp details{background:#f5f7fa;border-radius:6px;margin-top:8px;padding:6px 8px}#trcmp summary{cursor:pointer;font-weight:bold;font-size:12px}
 .trt tr.r.cur td{background:#e8f0fe}
 .trp{border:1px solid #dfe5ee;border-radius:8px;padding:8px;margin:8px 0;background:#fbfcfe}.trp .qsbar{margin-bottom:6px}.trp .qsbar small{max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}table.trpt{min-width:456px}.trpo{display:flex;gap:6px;align-items:center;margin-top:6px;flex-wrap:wrap}.trpo #trp_memo{flex:1;min-width:160px}.trpo label{font-size:12px;display:flex;gap:4px;align-items:center}.trpv{border-radius:10px;padding:2px 10px;font-size:12px;font-weight:bold;background:#eef2f6;color:#555;white-space:nowrap}.trpv.ok{background:#e6f4ea;color:#1e7e34}.trpv.ng{background:#fdecea;color:#c0392b}.trpv.part,.trpv.nomatch,.trpv.unrec,.trpv.scan{background:#fff4e0;color:#a15c00}.trph{font-size:12px;color:#666;margin:2px 0 6px;line-height:1.5}`;document.head.appendChild(s)})();
@@ -232,11 +232,9 @@ function trCmpRender(){const sec=$('p_testrpt'),el=$('trcmp');if(!sec||!el)retur
  <div class="muted" style="font-size:12px;margin-bottom:6px">${esc(t.name)}${t.lab?' · '+esc(t.lab):''}${t.done?' · 완료 '+esc(t.done):''}</div>
  ${qualities.length?`<div class="qsbar"><span style="font-size:12px">연결된 품질 기준</span><select id="tc_q" onchange="trCmpQ()" onmousedown="tcQPDown(event)" onkeydown="tcQPSelKey(event)"><option value="">(연결 안 함)</option>${tcQPSorted().map(x=>`<option value="${x.id}"${q&&q.id===x.id?' selected':''}>${esc(x.name)}</option>`).join('')}</select>${q?`<select id="tc_f" onchange="trCmpLink()">${q.fabrics.map(x=>`<option value="${x.id}"${f&&f.id===x.id?' selected':''}>${esc(x.name)}</option>`).join('')}</select><a href="#" onclick="event.preventDefault();go('quality');qsPick('${q.id}');qsTab='${f?f.id:''}';qsRenderDet()" style="font-size:12px">↗ 기준 보기</a>`:''}</div>`
   :'<div class="muted" style="font-size:12px">등록된 품질 기준이 없습니다.</div>'}
- ${typeof trpHTML==='function'?trpHTML(t):''}
- ${q?`<div class="cmpsum ${ng.length?'ng':done&&done===L.length?'ok':''}" id="tc_sum">${trCmpSum(L)}</div>
- ${f&&f.rows.length?`<div class="cmpwrap"><table class="qst cmpt" data-rz="tr_cmp2"><colgroup><col style="width:100px"><col style="width:110px"><col style="width:130px"><col style="width:60px"><col style="width:110px"><col style="width:46px"><col style="width:130px"><col style="width:110px"></colgroup><thead><tr><th>항목</th><th>구분</th><th>기준</th><th>단위</th><th>결과</th><th>판정</th><th>비고</th><th>시험방법</th></tr></thead><tbody>${rowsH}</tbody></table></div>`:'<div class="muted" style="font-size:12px">이 원단에 시험항목이 없습니다.</div>'}
- ${exH}${patH}
- <div class="df" style="justify-content:flex-start;padding:0"><button class="p" onclick="trCmpSave()">확인</button><button onclick="trCmpClose()">취소</button></div>`:''}`;
+ ${typeof tmHTML==='function'?tmHTML(t):''}
+${exH}${patH}
+ <div class="df" style="justify-content:flex-start;padding:0"><button class="p" onclick="trCmpSave()">확인</button><button onclick="trCmpClose()">취소</button></div>`;
  crInit()}
 const qsOX2=j=>j===true?'<span class="cmpo">O</span>':j===false?'<span class="cmpx">X</span>':'';
 // 세부 결과(subItem) 행: t.qs.subs[rowId]=[{k,sub,part}] — 값·판정·비고는 res/jd/rm[k]
@@ -247,16 +245,18 @@ function trCmpMemo(inp){const t=trs.find(x=>x.id===trCmpId);if(!t||!t.qs)return;
 const trJ=(t,r)=>{const jd=t.qs&&t.qs.jd;if(jd&&r.id in jd)return jd[r.id];const v=((t.qs&&t.qs.res)||{})[r.id];if(!v&&t.qs){const S=trSubs(t,r);if(S.length){const J=S.map(x=>trJS(t,r,x));return J.includes(false)?false:J.length&&J.every(x=>x===true)?true:null}}return qsJudge(r.std,v)};
 function trCmpSum(L){const ok=L.filter(x=>x.j===true).length,ng=L.filter(x=>x.j===false),pend=L.length-ok-ng.length;
  return `총 ${L.length}항목 · 합격 ${ok} · 불합격 ${ng.length}${pend?` · 미입력 ${pend}`:''}${ng.length?' → 불합격':pend?'':' → 합격'}`}
-function trCmpIn(inp){const t=trs.find(x=>x.id===trCmpId);if(!t||!t.qs)return;t.qs.res=t.qs.res||{};const v=inp.value.trim();if(v)t.qs.res[inp.dataset.k]=v;else delete t.qs.res[inp.dataset.k];if(t.qs.jd)delete t.qs.jd[inp.dataset.k];
- const q=qsGet(t.qs.id),f=q&&(q.fabrics.find(x=>x.id===t.qs.fab)||q.fabrics[0]),{L}=trCmpCalc(t,q,f),me=L.find(x=>x.k===inp.dataset.k),td=inp.closest('td'),tr=inp.closest('tr');
- if(!me&&td&&inp.dataset.k.includes('|')){td.style.background='';const o=td.querySelector('.ox');if(o)o.innerHTML=qsOX(null)}
- const upd=(k,j)=>{const i2=$('trcmp').querySelector(`input[data-k="${CSS.escape(k)}"]`),r2=i2&&i2.closest('tr');if(!r2)return;r2.classList.toggle('x',j===false);const c=r2.cells[5];if(c)c.innerHTML=qsOX2(j)+(t.qs.jd&&k in t.qs.jd?'<sup class="jdm">•</sup>':'')};
- if(f)f.rows.forEach(r=>{upd(r.id,trJ(t,r));trSubs(t,r).forEach(x=>upd(x.k,trJS(t,r,x)))});
- if(me){if(tr&&!me.fast&&!me.ir){}else if(td){td.style.background=me.j===false?'#fdecea':'';const o=td.querySelector('.ox');if(o)o.innerHTML=qsOX(me.j)}}
- const s=$('tc_sum'),ng=L.filter(x=>x.j===false).length,done=L.filter(x=>x.j!==null).length;if(s){s.className='cmpsum '+(ng?'ng':done&&done===L.length?'ok':'');s.textContent=trCmpSum(L)}}
+function trCmpIn(inp){const t=trs.find(x=>x.id===trCmpId);if(!t||!t.qs)return;t.qs.res=t.qs.res||{};const v=inp.value.trim(),k=inp.dataset.k,p=inp.dataset.p;
+ if(p){const q0=qsGet(t.qs.id),f0=q0&&(q0.fabrics.find(x=>x.id===t.qs.fab)||q0.fabrics[0]),r0=f0&&f0.rows.find(x=>x.id===k);if(r0)tmSetPart(t,r0,p,v)}
+ else{if(v)t.qs.res[k]=v;else delete t.qs.res[k];if(t.qs.jd)delete t.qs.jd[k]}
+ // 통합 표: 결과 칸은 그대로 두고 판정·요약만 다시 그림
+ const tb=inp.closest('table');if(!tb)return;if(!tb.classList.contains('trmg')){const td=inp.closest('td'),o=td&&td.querySelector('.ox');if(o){const q1=qsGet(t.qs.id),{L:L1}=trCmpCalc(t,q1,q1&&(q1.fabrics.find(x=>x.id===t.qs.fab)||q1.fabrics[0])),me=L1.find(x=>x.k===k);td.style.background=me&&me.j===false?'#fdecea':'';o.innerHTML=qsOX(me?me.j:null)}return}const {rows}=tmRows(t);
+ tb.querySelectorAll('input[data-k]').forEach(i2=>{const rr=rows.find(x=>x.edit&&x.k===i2.dataset.k&&(x.p||'')===(i2.dataset.p||''));if(!rr)return;const tr=i2.closest('tr');tr.classList.toggle('x',rr.j===false);const c=tr.querySelector('td[data-j]');
+  if(c)c.innerHTML=(rr.j===true?'<span class="cmpo">O</span>':rr.j===false?'<span class="cmpx">X</span>':'')+(rr.manual?'<sup class="jdm">•</sup>':'')});
+ const L=rows.filter(r=>!r.pdfOnly),ok=L.filter(r=>r.j===true).length,ng=L.filter(r=>r.j===false).length,s=$('tc_sum');
+ if(s){s.className='cmpsum '+(ng?'ng':L.length&&ok===L.length?'ok':'');s.textContent='총 '+L.length+'항목 · 합격 '+ok+' · 불합격 '+ng+(L.length-ok-ng?' · 미입력 '+(L.length-ok-ng):'')+(ng?' → 불합격':ok===L.length?' → 합격':'')}}
 function trCmpFail(L){const ng=L.filter(x=>x.j===false),o=[];ng.filter(x=>!x.fast&&!x.ir).forEach(x=>{if(!o.includes(x.label))o.push(x.label)});ng.filter(x=>x.fast).forEach(x=>o.push(x.label));
  const ir=ng.filter(x=>x.ir).length;if(ir)o.push(`적외선 반사율 ${ir}개 파장`);return o.join(', ')}
-function trCmpSave(){const t=trs.find(x=>x.id===trCmpId);if(!t||!t.qs)return;const q=qsGet(t.qs.id),f=q&&(q.fabrics.find(x=>x.id===t.qs.fab)||q.fabrics[0]);const {L}=trCmpCalc(t,q,f);
+function trCmpSave(){const t=trs.find(x=>x.id===trCmpId);if(!t||!t.qs)return;const q=qsGet(t.qs.id),f=q&&(q.fabrics.find(x=>x.id===t.qs.fab)||q.fabrics[0]);const L0=trCmpCalc(t,q,f).L;const L=typeof tmRows==='function'?tmRows(t).rows.filter(r=>!r.pdfOnly).map(r=>({...r,label:r.item+(r.div?'('+r.div+')':'')})).concat(L0.filter(x=>x.fast||x.ir)):L0;
  const ng=L.filter(x=>x.j===false),done=L.filter(x=>x.j!==null).length;
  if(done){t.fail=trCmpFail(L);if(ng.length)t.result='불합격';else if(done===L.length)t.result='합격'}
  t.updated=now();save();render();trCmpRender();toast(done?`저장했어요 (${ng.length?'불합격 '+ng.length+'항목':'불합격 항목 없음'})`:'저장했어요')}

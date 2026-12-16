@@ -38,7 +38,7 @@ function trpVerdict(t,P){if(P.scanned)return {k:'scan',text:'스캔 이미지 �
 const trpVMsg=(v,n)=>v.k==='ng'||v.k==='ok'||v.k==='part'?`${v.text.replace('판정: ','')}${n?` · 품질 기준 ${n}칸 채움`:''}`:v.text;
 // 기입 위치·글자·판정
 function trpPlan(t,P){const T=trpT(t),M=[],jd=(t.qs&&t.qs.jd)||{};
- trpRows(t,P).forEach(({b,A},bi)=>{const R=b.rows.map((x,i)=>{const a=A[i],mk=`${b.page}:${Math.round(x.y)}${x.cx?':'+x.cx:''}`,j0=a?(a.key in jd?jd[a.key]:trpJ(a,x.res)):null;return {mk,x,a,j:j0,txt:a?(j0===true&&!a.part&&gsN(a.std)===gsN(x.res)&&!/^[\d.\s]+$/.test(x.res)?'✓':TRP.fmt(a.std,j0,a.fast)):''}});
+ trpRows(t,P).forEach(({b,A},bi)=>{const R=b.rows.map((x,i)=>{const a=A[i],mk=`${b.page}:${Math.round(x.y)}${x.cx?':'+x.cx:''}`,j0=a?(a.part&&(a.key+'@'+String(a.part).toUpperCase()) in jd?jd[a.key+'@'+String(a.part).toUpperCase()]:a.key in jd?jd[a.key]:trpJ(a,x.res)):null;return {mk,x,a,j:j0,txt:a?(j0===true&&!a.part&&gsN(a.std)===gsN(x.res)&&!/^[\d.\s]+$/.test(x.res)?'✓':TRP.fmt(a.std,j0,a.fast)):''}});
   const lb=String(b.item||'').replace(/\(.*?\)/g,'').replace(/\s+/g,' ').trim()||b.title;let G;
   const same=!b.mx&&R.length>1&&R.every(r=>r.a&&r.txt&&r.txt===R[0].txt&&!r.a.part);
   if(same){const avg=R.find(r=>/^평균/.test(TRP.nz(r.x.sub)));let y;if(avg)y=avg.x.y;else{const n=R.length;y=n%2?R[(n-1)/2].x.y:(R[n/2-1].x.y+R[n/2].x.y)/2}
@@ -74,14 +74,15 @@ function trpApplyRes(t,P){const pl=trpPlan(t,P);if(pl.res){t.result=pl.res;t.fai
 function trpHTML(t){const C=trpC[t.id],has=wfFiles.some(f=>f.kind==='tr'&&f.orderId===t.id&&/\.pdf$/i.test(f.name));
  if(!C){if(has&&!trpBusy[t.id]){trpBusy[t.id]=1;setTimeout(()=>trpRead(t.id,false).catch(()=>{}).finally(()=>delete trpBusy[t.id]),0)}
   return `<div class="trp"><div class="qsbar"><b>성적서 PDF</b><button onclick="trpRead('${t.id}')">PDF 자동 읽기</button></div></div>`}
- if(C.P.scanned)return `<div class="trp"><div class="qsbar"><b>성적서 PDF</b><span class="trpv scan">스캔 이미지 PDF라 자동 읽기가 불가해요</span><button onclick="trpRead('${t.id}')">다른 PDF</button></div><div class="trph">글자가 들어 있는 시험기관 원본(디지털) PDF를 넣으면 아래 품질 기준 표가 자동으로 채워지고 합격/불합격이 판정돼요.</div></div>`;
+ if(C.P.scanned)return `<div class="trp"><div class="qsbar"><b>성적서 PDF</b><span class="trpv scan">스캔 이미지 PDF라 자동 읽기가 불가해요</span><button onclick="trpRead('${t.id}')">다른 PDF</button></div><div class="trph">글자가 들어 있는 시험기관 원본(디지털) PDF를 넣으면 품질 기준 표가 자동으로 채워지고 합격/불합격이 판정돼요.</div></div>`;
  const T=trpT(t),pl=trpPlan(t,C.P),v=trpVerdict(t,C.P),ox=j=>j===true?'<span class="cmpo">O</span>':j===false?'<span class="cmpx">X</span>':'<small class="muted">-</small>';
  const rows=pl.M.map((m,i)=>{const pv=i>0&&pl.M[i-1].bi===m.bi;return `<tr class="${m.j===false?'x':''}"><td class="l">${pv?'':esc(m.label)}</td><td class="l">${esc(m.sub||'')}</td><td>${esc(m.res)}</td><td><input data-mk="${esc(m.mk)}" value="${esc(m.text)}" oninput="trpSt(this)"></td><td style="cursor:pointer" title="판정 바꾸기" onclick="trpJf('${t.id}','${esc(m.mk)}')">${ox(m.j)}${m.mk in T.jf?'<sup class="jdm">•</sup>':''}</td></tr>`}).join('');
- const hint=v.k==='unrec'?TRP_UNREC.replace(/\n/g,' '):v.k==='nolink'?'위에서 [연결된 품질 기준]을 고르면 읽은 결과가 아래 표에 자동으로 채워지고 합격/불합격이 판정돼요.':v.k==='nomatch'?'읽은 항목이 이 품질 기준의 항목명과 달라 연결되지 않았어요. 아래 표에 직접 입력하거나 기준의 항목명을 확인해 주세요.':'① 읽은 결과가 아래 [품질 기준] 표의 결과 칸에 자동 입력됐고 ② 기준과 비교해 O/X로 판정했어요. 틀린 칸은 고치거나 O/X를 눌러 바꾼 뒤 ③ [기준 기입 PDF 저장]을 누르세요.';
- return `<div class="trp"><div class="qsbar"><b>성적서 PDF</b><small class="muted">${esc(C.name||'')}</small><span class="trpv ${v.k}" id="trp_v">${esc(v.text)}</span><span style="flex:1"></span><button onclick="trpRead('${t.id}')">다시 읽기</button></div><div class="trph">${esc(hint)}</div>
- <div class="cmpwrap"><table class="qst trpt" data-rz="tr_pdf"><colgroup><col style="width:110px"><col style="width:120px"><col style="width:90px"><col style="width:96px"><col style="width:40px"></colgroup><thead><tr><th>항목</th><th>구분</th><th>시험결과</th><th>기준 기입</th><th>판정</th></tr></thead><tbody>${rows||`<tr><td colspan="5">${C.P.unrecognized?'시험결과 표를 인식하지 못했어요':'읽은 항목이 없어요'}</td></tr>`}</tbody></table></div>
- <div class="trpo"><input id="trp_memo" placeholder="표지 메모" value="${esc(T.memo)}" oninput="trpMemo(this)"><select id="trp_res" onchange="trpRes(this)"><option value="">자동${pl.auto?' ('+pl.auto+')':''}</option><option${T.res==='합격'?' selected':''}>합격</option><option${T.res==='불합격'?' selected':''}>불합격</option></select><label><input type="checkbox" id="trp_sum"${T.sum?' checked':''} onchange="trpT(trs.find(x=>x.id==='${t.id}')).sum=this.checked;save()">요약표 1쪽</label></div>
- <div class="trpo"><button class="p" onclick="trpSave('${t.id}')">기준 기입 PDF 저장</button></div></div>`}
+ return `<div class="trp"><div class="qsbar"><b>성적서 PDF</b><small class="muted">${esc(C.name||'')}</small><span style="flex:1"></span><button onclick="trpRead('${t.id}')">다시 읽기</button></div>
+</div>`}
+// 기준 기입 PDF 저장 쪽 도구 (표지 메모 · 표지 판정 · 요약표 · 저장) — 통합 표 아래에 표시
+function trpFoot(t){const C=trpC[t.id];if(!C||C.P.scanned||!C.P.blocks||!C.P.blocks.length)return '';const T=trpT(t),pl=trpPlan(t,C.P);
+ return ` <div class="trpo"><input id="trp_memo" placeholder="표지 메모" value="${esc(T.memo)}" oninput="trpMemo(this)"><select id="trp_res" onchange="trpRes(this)"><option value="">자동${pl.auto?' ('+pl.auto+')':''}</option><option${T.res==='합격'?' selected':''}>합격</option><option${T.res==='불합격'?' selected':''}>불합격</option></select><label><input type="checkbox" id="trp_sum"${T.sum?' checked':''} onchange="trpT(trs.find(x=>x.id==='${t.id}')).sum=this.checked;save()">요약표 1쪽</label></div>
+ <div class="trpo"><button class="p" onclick="trpSave('${t.id}')">기준 기입 PDF 저장</button></div>`}
 const trpBusy={};
 function trpCur(){return trs.find(x=>x.id===trCmpId)}
 function trpSt(inp){const t=trpCur();if(!t)return;const T=trpT(t),C=trpC[t.id],mk=inp.dataset.mk,m=C&&trpPlan({...t,trp:{...T,st:{}}},C.P).M.find(x=>x.mk===mk);if(m&&inp.value===m.auto)delete T.st[mk];else T.st[mk]=inp.value;save()}
