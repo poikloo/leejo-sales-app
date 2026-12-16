@@ -15,7 +15,13 @@ function trpFast(q,f,color){if(!q)return null;const pats=q.patterns.filter(p=>!p
 const trpJ=(a,v)=>{if(!a||!v)return null;return qsJudge(a.fast&&!/이상|이하/.test(a.std)?a.std+' 이상':a.std,v)};
 // 읽은 블록 × 연결 기준 → 줄마다 {a 기준 연결, v 결과, j 판정}
 function trpRows(t,P){const q=t.qs&&qsGet(t.qs.id),f=q&&(q.fabrics.find(x=>x.id===t.qs.fab)||q.fabrics[0]),fast=trpFast(q,f,P.cover.color);
- return P.blocks.map(b=>({b,A:f||fast?TRP.assign(b,f?f.rows:[],qsParts,fast):b.rows.map(()=>null)}))}
+ const out=P.blocks.map(b=>({b,A:f||fast?TRP.assign(b,f?f.rows:[],qsParts,fast):b.rows.map(()=>null)}));
+ if(f)out.forEach(({b,A},bi)=>{const lb=tmLb(b);
+  // 이 성적서에서 사용자가 항목 이름을 고쳐 다른 줄과 합친 경우 (t.trp.lk) — 연결/해제
+  const l1=tmLkGet(t,bi+'|'+tmN(lb)),l0=tmLkGet(t,tmN(lb)),l=l1!==undefined?l1:l0;
+  if(l!==undefined){const r=l&&f.rows.find(x=>x.id===l);A.forEach((a,i)=>{if(r){if(!a||a.key!==r.id)A[i]={...(a&&a.key===r.id?a:{}),key:r.id,std:r.std,row:r}}else if(a&&!a.fast)A[i]=null});return}
+  });
+ return out}
 // 결과를 기준 비교 표(t.qs.res)에 넣음. 빈 칸은 채우고, 이전에 자동으로 넣은 값(t.qs.af)이 그대로면 over=true일 때 새 값으로 갱신 — 직접 고친 칸은 건드리지 않음 (trpKept: 건너뛴 칸 수)
 let trpKept=0;
 function trpFill(t,P,over){trpKept=0;if(!t.qs)return 0;const res=(t.qs.res=t.qs.res||{}),af=(t.qs.af=t.qs.af||{}),G=new Map();let n=0;
@@ -48,7 +54,7 @@ function trpPlan(t,P){const T=trpT(t),M=[],jd=(t.qs&&t.qs.jd)||{};
   G=[];chunks.forEach(C=>{if(C.length>1){const avg=C.find(r=>/^평균/.test(TRP.nz(r.x.sub)));let y;if(avg)y=avg.x.y;else{const n=C.length;y=n%2?C[(n-1)/2].x.y:(C[n/2-1].x.y+C[n/2].x.y)/2}
     const mk=`${b.page}:${Math.round(avg?avg.x.y:C[0].x.y)}`;G.push({mk,y,auto:C[0].txt,j:C.some(r=>r.j===false)?false:C.every(r=>r.j===true)?true:null,label:lb,sub:avg?'평균':'전체',res:avg?avg.x.res:C.map(r=>r.x.res).join(' / '),key:C[0].a.key,y0:C[0].x.y,y1:C[C.length-1].x.y})}
    else{const r=C[0];G.push({mk:r.mk,y:r.x.y,auto:r.txt,j:r.j,label:lb,sub:r.x.sub,res:r.x.res,key:r.a&&r.a.key,sx:r.x.sx,sw:r.x.sw,y0:r.x.y,y1:r.x.y})}});
-  G.forEach(g=>{const st=T.st[g.mk],txt=st!=null?st:g.auto,j=g.mk in T.jf?T.jf[g.mk]:g.j;M.push({...g,bi,page:b.page,x:g.sx!=null?g.sx:b.stdCx,w:g.sw!=null?g.sw:b.stdW,l:g.sx!=null?g.sx-14:(b.colL!=null?b.colL:b.stdL),r:g.sx!=null?g.sx+14:(b.colR!=null?b.colR:(b.pw||595)-24),text:txt,fail:j===false,j,check:txt==='✓'})})});
+  G.forEach(g=>{const nm=tmNmOf(t,bi,lb);if(nm)g.label=nm;const st=T.st[g.mk];if(st==null&&!g.key&&!g.auto){const ps=t.trp&&t.trp.ps,v=ps&&(ps[bi+'|'+tmN(lb)]??ps[tmN(lb)]);if(v)g.auto=v}const txt=st!=null?st:g.auto,j=g.mk in T.jf?T.jf[g.mk]:g.j;M.push({...g,bi,page:b.page,x:g.sx!=null?g.sx:b.stdCx,w:g.sw!=null?g.sw:b.stdW,l:g.sx!=null?g.sx-14:(b.colL!=null?b.colL:b.stdL),r:g.sx!=null?g.sx+14:(b.colR!=null?b.colR:(b.pw||595)-24),text:txt,fail:j===false,j,check:txt==='✓'})})});
  const ng=M.filter(m=>m.j===false),filled=M.filter(m=>m.text),auto=ng.length?'불합격':filled.length&&filled.every(m=>m.j===true)?'합격':'';
  const res=T.res||auto,fl=[...new Set(ng.map(m=>m.label+(m.sub&&!/회$|평균/.test(m.sub)&&M.filter(x=>x.bi===m.bi).length>1?`(${m.sub})`:'')))];
  const pg=P.pages[0]||{w:595,h:842},cv=P.cover,my=cv.tblLow&&cv.boxTop&&cv.tblLow>cv.boxTop?(cv.tblLow+cv.boxTop)/2+12:pg.h-435;

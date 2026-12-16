@@ -134,7 +134,11 @@ const alN=s=>nz(s).toLowerCase().replace(/\(.*?\)/g,'').replace(/[\[\]{}<>·,.:;
 const ALIAS_IX=(()=>{const m=new Map();TR_ALIAS.forEach((g,i)=>g.forEach(a=>m.set(alN(a),i)));return m})();
 // 이름 → 별칭 묶음 번호 (-1: 없음). 정확히 같거나, 별칭으로 시작/포함하면 그 묶음
 function aliasOf(s){const n=alN(s);if(!n)return -1;if(ALIAS_IX.has(n))return ALIAS_IX.get(n);let best=-1,bl=0;ALIAS_IX.forEach((i,a)=>{if(a.length>bl&&(n.includes(a)||a.includes(n)&&n.length>=2)){best=i;bl=a.length}});return best}
-const aliasSame=(a,b)=>{const x=aliasOf(a);return x>=0&&x===aliasOf(b)};
+// 사용자가 기준 비교 표에서 직접 고친 항목 이름 → 별칭 (사용자 데이터 settings.trAlias {"고친 이름":"기준 이름"}, 코드에는 저장 안 함)
+const userAl=()=>{try{const m=typeof feeSettings!=='undefined'&&feeSettings&&feeSettings.trAlias;return m&&typeof m==='object'?m:{}}catch(e){return {}}};
+const userCanon=s=>{const M=userAl();let cur=String(s||'');const seen=new Set();for(let i=0;i<6;i++){const n=alN(cur);if(!n||seen.has(n))break;seen.add(n);const k=Object.keys(M).find(x=>alN(x)===n);if(!k)break;const nx=String(M[k]||'').trim();if(!nx)break;cur=nx}return cur};
+const aliasSame=(a,b)=>{const x=aliasOf(a);if(x>=0&&x===aliasOf(b))return true;const ua=userCanon(a),ub=userCanon(b);if(alN(ua)&&alN(ua)===alN(ub))return true;const y=aliasOf(ua);return y>=0&&y===aliasOf(ub)};
+const aliasUser=(a,b)=>{const ua=userCanon(a),ub=userCanon(b);return !!(alN(ua)&&alN(ua)===alN(ub)&&alN(a)!==alN(b))};
 const KW_FLAME=22,KW_MET=23;// 22 난연/방염 · 23 잔염 · 24 탄화
 const kws=s=>{s=nz(s).toLowerCase().replace(/\(.*?\)/g,'');const o=new Set();KW.forEach((g,i)=>{if(g.some(w=>s.includes(w.toLowerCase())))o.add(i)});if(s.includes('세탁')&&!s.includes('견뢰')&&!s.includes('치수')&&!s.includes('수축'))o.add(7);return o};
 // 구분 키: 경사/경사방향/경 → 경, 위사 → 위, 건/습, 변퇴색 → 변퇴, (오염) 면 → 오염면
@@ -177,5 +181,5 @@ function fmt(std,ok,fast){let s=T(std).replace(/,(?=\d{3})/g,',');if(!s||s==='-'
  if((m=s.match(/^(-?[\d.]+)\s*[-~]\s*(-?[\d.]+)\s*급?$/)))return fast||/급/.test(s)?`${m[1]}-${m[2]} ↑`:`${m[1]}-${m[2]}`;
  if(/^±/.test(s))return s.replace(/\s+/g,'');
  if(!/\d/.test(s)&&ok===true)return '✓';return s}
-const api={gk,grpList,TR_ALIAS,aliasOf,aliasSame,nz,toLines,segs,parse,parseCover,parseResults,readPdf,mkeys,kws,dk,matchRows,assign,fmt,val};
+const api={gk,grpList,TR_ALIAS,aliasOf,aliasSame,aliasUser,userCanon,nz,toLines,segs,parse,parseCover,parseResults,readPdf,mkeys,kws,dk,matchRows,assign,fmt,val};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else G.TRP=api})(typeof window!=='undefined'?window:globalThis);

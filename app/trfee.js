@@ -24,8 +24,9 @@ function tfLab(d){if(d.lab)return d.lab;const c={};d.rows.forEach(r=>{const t=r.
 // 시험기관 이름에 대상 시험기관이 낱말로 있으면 대상 시험기관 (대소문자 무시). 다른 기관(예: 이름이 일부만 비슷한 기관)은 대상 시험기관이 아니므로 제외
 // 분석료 정리에 반영할 시험기관: 코드가 아니라 데이터(data.json settings.feeLab). 사용자가 도구 줄의 '시험기관' 선택으로 바꿀 수 있음
 let feeLab='',feeSettings={},feeLabSet=false;// feeLabSet: 저장값·자동 결정으로 정해졌으면 true ('전체'를 고른 경우 포함 → 다시 자동 결정 안 함)
-const tfLabLoad=r=>{feeSettings=r&&r.settings&&typeof r.settings==='object'?{...r.settings}:{};feeLab=String(feeSettings.feeLab||'').trim();feeLabSet='feeLab' in feeSettings};
+const tfLabLoad=r=>{feeSettings=r&&r.settings&&typeof r.settings==='object'?{...r.settings}:{};feeLab=String(feeSettings.feeLab||'').trim();feeLabSet='feeLab' in feeSettings;if(r&&r.trAliasMap&&typeof r.trAliasMap==='object')feeSettings.trAlias={...r.trAliasMap}};
 const tfLabPayload=()=>({settings:feeLabSet?{...feeSettings,feeLab}:{...feeSettings}});
+const tfAliasPayload=()=>({trAliasMap:{...(feeSettings.trAlias&&typeof feeSettings.trAlias==='object'?feeSettings.trAlias:{})}});
 const tfEscRe=s=>String(s).replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
 // 낱말 단위·대소문자 무시로 저장된 기관 이름과 비교 (이름이 일부만 겹치는 다른 기관은 제외). 대상이 정해지지 않았으면 모두 대상
 const tfIsTarget=lab=>{if(!feeLab)return true;return new RegExp('(^|[^0-9A-Za-z가-힣])'+tfEscRe(feeLab)+'(?![0-9A-Za-z가-힣])','i').test(String(lab||''))};

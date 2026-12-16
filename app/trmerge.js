@@ -3,6 +3,7 @@
 // 경사/위사(건/습)는 항상 줄을 나눔. 저장은 기존처럼 한 칸에 "경 x / 위 y" (호환) — 방향별 직접 판정만 t.qs.jd['행id@경']
 const tmN=s=>String(s||'').toLowerCase().replace(/\s+/g,'');
 const tmAlias=(a,b)=>typeof TRP!=='undefined'&&TRP.aliasSame?TRP.aliasSame(a,b):false;
+const tmAlU=(a,b)=>typeof TRP!=='undefined'&&TRP.aliasUser?TRP.aliasUser(a,b):false;
 const TM_DIR={경:'경사방향',위:'위사방향',건:'건조',습:'습윤'};
 const tmDir=s=>{const k=typeof TRP!=='undefined'&&TRP.dk?TRP.dk(s):'';return TM_DIR[k]?k:''};
 const tmDivLbl=d=>{const k=tmDir(d);return k&&/^(경사?|위사?)\s*(방향)?$/.test(String(d||'').trim())?TM_DIR[k]:(d&&d!=='-'?d:'')};
@@ -20,7 +21,7 @@ function tmPdf(t){const C=typeof trpC!=='undefined'?trpC[t.id]:null;if(!C||!C.P|
    const ap=a&&a.part?String(a.part).toUpperCase():'';
    const dir=(TM_DIR[ap]?ap:'')||tmDir(x.sub);
    const j0=a?(a.key in jd?jd[a.key]:trpJ(a,x.res)):null;
-   L.push({bi,label:lb,sub:x.sub||'',res:x.res||'',key:a?a.key:'',dir,mk:m?m.mk:mk,text:m?m.text:'',j:m?(m.mk in T.jf?T.jf[m.mk]:j0):j0,fast:!!(a&&a.fast),std:a?a.std:'',used:0,grp:a&&a.grp||'',ali:!!(a&&a.row&&!tmN(lb).includes(tmN(a.row.item).replace(/\(.*?\)/g,''))&&tmAlias(a.row.item,lb))})})});
+   L.push({bi,label:lb,sub:x.sub||'',res:x.res||'',key:a?a.key:'',dir,mk:m?m.mk:mk,text:m?m.text:'',j:m?(m.mk in T.jf?T.jf[m.mk]:j0):j0,fast:!!(a&&a.fast),std:a?a.std:'',used:0,grp:a&&a.grp||'',ali:!!(a&&a.row&&!tmN(lb).includes(tmN(a.row.item).replace(/\(.*?\)/g,''))&&tmAlias(a.row.item,lb)&&!tmAlU(a.row.item,lb))})})});
  return {C,L,pl}}
 const tmMarks=ls=>{const o=[],s=new Set();ls.forEach(l=>{if(l.mk&&!s.has(l.mk)){s.add(l.mk);o.push(l)}});return o};
 const tmPdfRes=ls=>{const v=[...new Set(ls.map(l=>l.res).filter(x=>x&&!/^[-–—]$/.test(String(x).trim())))];return v.join(' / ')};
@@ -54,8 +55,11 @@ function tmRows(t){const q=t.qs&&t.qs.id&&qsGet(t.qs.id),f=q&&(q.fabrics.find(x=
   out.push({item:c?nm:l.label,div:[...new Set(ls.map(x=>x.sub).filter(Boolean))].join(' · '),pdf:tmPdfRes(ls),std,unit:'급',val:res[key]||'',k:key,edit:linked,jk:key,manual:key in jd,marks:tmMarks(ls),j:key in jd?jd[key]:(res[key]&&std?qsJudge(std,res[key]):l.j),memo:key,memoV:rm[key]||'',method:''})});
  // 기준에 없는 PDF 줄: 같은 항목·같은 구분끼리 한 줄
  const G=new Map();L.filter(l=>!l.used).forEach(l=>{const g=l.bi+'|'+l.sub;if(!G.has(g))G.set(g,[]);G.get(g).push(l)});
- G.forEach(ls=>{const l=ls[0],J=ls.map(x=>x.j);out.push({item:l.label,div:l.dir?TM_DIR[l.dir]:l.sub,pdf:tmPdfRes(ls),std:'',unit:'',val:'',edit:0,marks:tmMarks(ls),j:J.includes(false)?false:J.length&&J.every(x=>x===true)?true:null,pdfOnly:1})});
- out.forEach(r=>{if(r.pdfOnly)return;const why=[];
+ G.forEach(ls=>{const l=ls[0],J=ls.map(x=>x.j),pk=tmPk(l),T=t.trp||{},mk=tmMarks(ls),ps=(T.ps||{})[pk.slice(2)]??(T.ps||{})[tmN(l.label)];
+  out.push({item:l.label,div:l.dir?TM_DIR[l.dir]:l.sub,pdf:tmPdfRes(ls),std:'',unit:'',val:(T.px||{})[pk.slice(2)]??tmPdfRes(ls),edit:0,marks:mk,j:J.includes(false)?false:J.length&&J.every(x=>x===true)?true:null,pdfOnly:1,pk,bi:l.bi,lb:l.label,pst:mk.length?'':(ps||'')})});
+ out.forEach(r=>{const T=t.trp||{},nk=r.pdfOnly?r.pk:'r:'+r.k+(r.p?'@'+r.p:'');r.nk=nk;r.dk=r.pdfOnly?r.pk:'r:'+r.k+(r.p?'@'+r.p:'');
+  const ni=(T.nm||{})[nk]??(r.p?(T.nm||{})['r:'+r.k]:undefined);if(ni)r.item=ni;const dv=(T.dv||{})[r.dk];if(dv!=null)r.div=dv;
+  if(r.pdfOnly){r.jid='X|'+r.pk;return}const why=[];
   const ls=L.filter(l=>r.k&&(l.key===r.k)&&(!r.p||l.dir===r.p));
   if(ls.some(l=>l.ali))why.push('이름이 달라 비슷한 항목으로 연결');
   const vals=[...new Set(ls.filter(l=>!/^평균/.test(tmN(l.sub))).map(l=>tmN(l.res)).filter(v=>v&&!/^[-–—]$/.test(v)))];
@@ -69,12 +73,15 @@ function tmHTML(t){const {rows,q}=tmRows(t);
  const sum=L.length?'총 '+L.length+'항목 · 합격 '+ok+' · 불합격 '+ng+(pend?' · 미입력 '+pend:'')+(ng?' → 불합격':pend?'':' → 합격'):'';
  const ox=j=>j===true?'<span class="cmpo">O</span>':j===false?'<span class="cmpx">X</span>':'';
  const ta=(attrs,v,tip)=>'<textarea rows="1" class="tmt" '+attrs+(tip?' title="'+esc(tip)+'"':'')+'>'+esc(v)+'</textarea>';
+ const nm=(cls,key,v,fn)=>'<textarea rows="1" class="tmt '+cls+'" data-nk="'+esc(key)+'" onchange="'+fn+'(this)" oninput="tmGrow(this)">'+esc(v)+'</textarea>';
  let prev=null;
  const body=rows.map(r=>{const same=r.item===prev;prev=r.item;
-  const resC=r.edit?ta('data-k="'+esc(r.k)+'"'+(r.p?' data-p="'+r.p+'"':'')+' oninput="trCmpIn(this);tmGrow(this)"','',r.pdf).replace('></textarea>','>'+esc(r.val)+'</textarea>'):(r.pdf?'<span title="'+esc(r.pdf)+'">'+esc(r.pdf)+'</span>':'');
-  const mk=r.marks.map(m=>ta('data-mk="'+esc(m.mk)+'" oninput="trpSt(this);tmGrow(this)"',m.text,r.std||'')).join('');
+  const resC=r.edit?ta('data-k="'+esc(r.k)+'"'+(r.p?' data-p="'+r.p+'"':'')+' oninput="trCmpIn(this);tmGrow(this)"','',r.pdf).replace('></textarea>','>'+esc(r.val)+'</textarea>')
+   :r.pdfOnly?ta('data-pk="'+esc(r.pk)+'" oninput="tmPx(this);tmGrow(this)"',r.val,''):'';
+  const mk=r.marks.map(m=>ta('data-mk="'+esc(m.mk)+'" oninput="trpSt(this);tmGrow(this)"',m.text,r.std||'')).join('')
+   ||(r.pdfOnly?ta('data-ps="'+esc(r.pk)+'" oninput="tmPs(this);tmGrow(this)"',r.pst||'',''):'');
   const canJ=r.edit||r.marks.length;
-  return '<tr class="'+(r.j===false?'x':'')+(r.sub?' sub':'')+(r.unc?' tmu':'')+'"'+(r.unc?' title="'+esc(r.unc)+'"':'')+'>'+'<td class="l">'+(same?'':esc(r.item))+'</td><td class="l">'+esc(r.div||'')+'</td>'+
+  return '<tr class="'+(r.j===false?'x':'')+(r.sub?' sub':'')+(r.unc?' tmu':'')+'"'+(r.unc?' title="'+esc(r.unc)+'"':'')+'>'+'<td class="l">'+nm('tmn',r.nk,r.item,'tmName')+'</td><td class="l">'+nm('tmd',r.dk,r.div||'','tmDiv')+'</td>'+
    '<td>'+resC+'</td><td class="tmmk">'+mk+'</td><td>'+esc(r.unit||'')+'</td>'+
    '<td data-j="'+esc(r.jk||'')+'"'+(canJ?' style="cursor:pointer" onclick="tmJ(this)" data-jk="'+esc(r.jk&&r.edit?r.jk:'')+'" data-mks="'+esc(r.marks.map(m=>m.mk).join('|'))+'"':'')+'>'+ox(r.j)+(r.manual?'<sup class="jdm">•</sup>':'')+'</td>'+
    '<td>'+(r.edit&&r.memo?'<input data-m="'+esc(r.memo)+'" value="'+esc(r.memoV)+'" oninput="trCmpMemo(this)">':'')+'</td><td class="l">'+(same?'':esc(r.method||''))+'</td></tr>'}).join('');
@@ -102,4 +109,52 @@ function tmJ(td){const t=trs.find(x=>x.id===trCmpId);if(!t)return;const jk=td.da
  if(jk&&t.qs){const jd=(t.qs.jd=t.qs.jd||{});const c=jk in jd?jd[jk]:undefined;nv=c===undefined?true:c===true?false:undefined;if(nv===undefined)delete jd[jk];else jd[jk]=nv;if(!Object.keys(jd).length)delete t.qs.jd;
   if(mks.length){const T=trpT(t);mks.forEach(m=>{if(nv===undefined)delete T.jf[m];else T.jf[m]=nv})}}
  else if(mks.length){const T=trpT(t),c=mks[0] in T.jf?T.jf[mks[0]]:undefined;nv=c===undefined?true:c===true?false:undefined;mks.forEach(m=>{if(nv===undefined)delete T.jf[m];else T.jf[m]=nv})}
+ save();trCmpRender()}
+// ===== 항목·구분 이름 직접 수정 · 이름이 같은 줄끼리 합치기 =====
+// t.trp.nm{키:항목 이름} · t.trp.dv{키:구분} · t.trp.lk{PDF 항목 이름:기준 행 id | '' 해제} · t.trp.px{PDF 키:결과} · t.trp.ps{PDF 키:기준}
+// 키: 기준 행 'r:행id' (방향별 'r:행id@경') · 기준에 없는 PDF 줄 'p:블록|이름'
+const tmLb=b=>String(b.item||'').replace(/\(.*?\)/g,'').replace(/\s+/g,' ').trim()||b.title;
+const tmLkGet=(t,k)=>{const L=t.trp&&t.trp.lk;return L&&k in L?L[k]:undefined};
+const tmUserAl=(a,b)=>typeof TRP!=='undefined'&&TRP.aliasUser?TRP.aliasUser(a,b):false;
+const tmMap=(t,k)=>{const T=t.trp||{};return T[k]&&typeof T[k]==='object'?T[k]:(trpT(t)[k]={})};
+const tmPk=l=>'p:'+l.bi+'|'+tmN(l.label);
+// 요약표·불합격 표시용 이름: 사용자가 고친 이름 → 없으면 연결된 기준 행 이름
+function tmNmOf(t,bi,lb){const nm=(t.trp&&t.trp.nm)||{},pk='p:'+bi+'|'+tmN(lb);if(nm[pk])return nm[pk];
+ try{const C=trpC[t.id];if(!C)return '';const {A}=trpRows(t,C.P)[bi]||{};const a=(A||[]).find(a=>a&&!a.fast&&a.row);if(!a)return '';
+  if(nm['r:'+a.key])return nm['r:'+a.key];return tmN(a.row.item)!==tmN(lb)?a.row.item:''}catch(e){return ''}}
+// 기준에 없는 PDF 줄: 결과·기준 직접 입력
+function tmPx(inp){const t=trpCur();if(!t)return;const M=tmMap(t,'px'),k=inp.dataset.pk.slice(2),v=inp.value.trim();if(v)M[k]=v;else delete M[k];save()}
+function tmPs(inp){const t=trpCur();if(!t)return;const M=tmMap(t,'ps'),k=inp.dataset.pk.slice(2);M[k]=inp.value.trim();save()}
+function tmDiv(inp){const t=trpCur();if(!t)return;tmMap(t,'dv')[inp.dataset.nk]=inp.value.trim();save()}
+const tmAliasSet=(from,to)=>{if(!from||!to||tmN(from)===tmN(to))return;if(typeof feeSettings==='undefined')return;const M=(feeSettings.trAlias=feeSettings.trAlias&&typeof feeSettings.trAlias==='object'?feeSettings.trAlias:{});
+ // 반대 방향 기록이 있으면 정리
+ Object.keys(M).forEach(k=>{if(tmN(k)===tmN(to)&&tmN(M[k])===tmN(from))delete M[k]});M[from]=to};
+// 항목 이름 수정: 다른 줄과 같은 이름이 되면 합침 (인식된 결과 → 기준 행의 결과, 기준·단위·시험방법은 기준 행 유지)
+function tmName(inp){const t=trs.find(x=>x.id===trCmpId);if(!t)return;const nk=inp.dataset.nk,nv=inp.value.replace(/\s+/g,' ').trim();
+ const {rows}=tmRows(t),me=rows.find(r=>r.nk===nk)||rows.find(r=>!r.pdfOnly&&r.nk.replace(/@.*$/,'')===nk);
+ if(!me){trCmpRender();return}
+ const old=me.item;if(!nv||tmN(nv)===tmN(old)){trCmpRender();return}
+ const NM=tmMap(t,'nm'),LK=tmMap(t,'lk'),base=nk.replace(/@.*$/,'');
+ const grp=r=>r.pdfOnly?r.pk:'r:'+r.k;
+ const others=rows.filter(r=>grp(r)!==grp(me)&&tmN(r.item)===tmN(nv));
+ const setNm=(r,v)=>{if(r.pdfOnly)NM[r.pk]=v;else{NM['r:'+r.k]=v;Object.keys(NM).forEach(k=>{if(k.startsWith('r:'+r.k+'@'))delete NM[k]})}};
+ const clearNm=r=>{if(r.pdfOnly)delete NM[r.pk];else{delete NM['r:'+r.k];Object.keys(NM).forEach(k=>{if(k.startsWith('r:'+r.k+'@'))delete NM[k]})}};
+ let merged=false;
+ if(others.length){
+  const stdR=!me.pdfOnly?me:others.find(r=>!r.pdfOnly),pdfR=me.pdfOnly?me:others.find(r=>r.pdfOnly);
+  if(stdR&&pdfR){
+   const pdfName=pdfR.lb||pdfR.item,lk=pdfR.bi+'|'+tmN(pdfName);
+   LK[lk]=stdR.k;LK[tmN(pdfName)]=stdR.k;
+   // 결과: 기준 행 결과가 비어 있으면 인식된(또는 입력한) 결과로 채움
+   if(t.qs){const res=(t.qs.res=t.qs.res||{}),pv=pdfR.val||pdfR.pdf;if(!res[stdR.k]&&pv){res[stdR.k]=pv;if(t.qs.af)delete t.qs.af[stdR.k]}}
+   // 기준 기입: PDF 줄에 직접 적은 기준이 있으면 그 줄 기입 칸으로
+   const ps=(t.trp&&t.trp.ps)||{};const psv=ps[pdfR.pk.slice(2)];if(psv){const T=trpT(t);pdfR.marks.forEach(m=>{if(T.st[m.mk]==null)T.st[m.mk]=psv})}
+   tmAliasSet(pdfName,stdR.item);
+   // 표시 이름: 사용자가 적은 이름
+   if(tmN(nv)===tmN(stdR.item))clearNm(stdR);else setNm(stdR,nv);
+   delete NM[pdfR.pk];merged=true}}
+ if(!merged){setNm(me,nv);
+  // 기준 행 이름을 다른 이름으로 고침 → 그 이름을 별칭으로 기억 (원래 이름 ← 고친 이름)
+  if(!me.pdfOnly){const q=t.qs&&qsGet(t.qs.id),f=q&&(q.fabrics.find(x=>x.id===t.qs.fab)||q.fabrics[0]),r0=f&&f.rows.find(x=>x.id===me.k);if(r0&&tmN(nv)===tmN(r0.item))clearNm(me);else if(r0)tmAliasSet(nv,r0.item)}
+  else tmAliasSet(old,nv)}
  save();trCmpRender()}
