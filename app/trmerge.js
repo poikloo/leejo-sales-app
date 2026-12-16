@@ -68,18 +68,24 @@ function tmHTML(t){const {rows,q}=tmRows(t);
  const L=rows.filter(r=>!r.pdfOnly),ok=L.filter(r=>r.j===true).length,ng=L.filter(r=>r.j===false).length,pend=L.length-ok-ng;
  const sum=L.length?'총 '+L.length+'항목 · 합격 '+ok+' · 불합격 '+ng+(pend?' · 미입력 '+pend:'')+(ng?' → 불합격':pend?'':' → 합격'):'';
  const ox=j=>j===true?'<span class="cmpo">O</span>':j===false?'<span class="cmpx">X</span>':'';
+ const ta=(attrs,v,tip)=>'<textarea rows="1" class="tmt" '+attrs+(tip?' title="'+esc(tip)+'"':'')+'>'+esc(v)+'</textarea>';
  let prev=null;
  const body=rows.map(r=>{const same=r.item===prev;prev=r.item;
-  const resC=r.edit?'<input data-k="'+esc(r.k)+'"'+(r.p?' data-p="'+r.p+'"':'')+' value="'+esc(r.val)+'" oninput="trCmpIn(this)">':'';
-  const mk=r.marks.map(m=>'<input data-mk="'+esc(m.mk)+'" value="'+esc(m.text)+'" oninput="trpSt(this)">').join('');
+  const resC=r.edit?ta('data-k="'+esc(r.k)+'"'+(r.p?' data-p="'+r.p+'"':'')+' oninput="trCmpIn(this);tmGrow(this)"','',r.pdf).replace('></textarea>','>'+esc(r.val)+'</textarea>'):(r.pdf?'<span title="'+esc(r.pdf)+'">'+esc(r.pdf)+'</span>':'');
+  const mk=r.marks.map(m=>ta('data-mk="'+esc(m.mk)+'" oninput="trpSt(this);tmGrow(this)"',m.text,r.std||'')).join('');
   const canJ=r.edit||r.marks.length;
-  return '<tr class="'+(r.j===false?'x':'')+(r.sub?' sub':'')+(r.unc?' tmu':'')+'"'+(r.unc?' title="'+esc(r.unc)+'"':'')+'>'+'<td class="l">'+(same?'':esc(r.item))+'</td><td class="l">'+esc(r.div||'')+'</td><td>'+esc(r.pdf)+'</td><td>'+esc(r.std||'')+'</td><td>'+esc(r.unit||'')+'</td><td>'+resC+'</td><td class="tmmk">'+mk+'</td>'+
+  return '<tr class="'+(r.j===false?'x':'')+(r.sub?' sub':'')+(r.unc?' tmu':'')+'"'+(r.unc?' title="'+esc(r.unc)+'"':'')+'>'+'<td class="l">'+(same?'':esc(r.item))+'</td><td class="l">'+esc(r.div||'')+'</td>'+
+   '<td>'+resC+'</td><td class="tmmk">'+mk+'</td><td>'+esc(r.unit||'')+'</td>'+
    '<td data-j="'+esc(r.jk||'')+'"'+(canJ?' style="cursor:pointer" onclick="tmJ(this)" data-jk="'+esc(r.jk&&r.edit?r.jk:'')+'" data-mks="'+esc(r.marks.map(m=>m.mk).join('|'))+'"':'')+'>'+ox(r.j)+(r.manual?'<sup class="jdm">•</sup>':'')+'</td>'+
    '<td>'+(r.edit&&r.memo?'<input data-m="'+esc(r.memo)+'" value="'+esc(r.memoV)+'" oninput="trCmpMemo(this)">':'')+'</td><td class="l">'+(same?'':esc(r.method||''))+'</td></tr>'}).join('');
+ setTimeout(tmGrowAll,0);
  return (typeof trpHTML==='function'?trpHTML(t):'')+(sum?'<div class="cmpsum '+(ng?'ng':!pend?'ok':'')+'" id="tc_sum">'+sum+'</div>':'')+
- '<div class="cmpwrap"><table class="qst cmpt trmg" data-rz="tr_mg"><colgroup><col style="width:100px"><col style="width:84px"><col style="width:90px"><col style="width:110px"><col style="width:52px"><col style="width:90px"><col style="width:84px"><col style="width:42px"><col style="width:100px"><col style="width:100px"></colgroup>'+
- '<thead><tr><th>항목</th><th>구분</th><th>시험결과</th><th>기준</th><th>단위</th><th>결과</th><th>기준 기입</th><th>판정</th><th>비고</th><th>시험방법</th></tr></thead><tbody>'+(body||'<tr><td colspan="10">'+(q?'시험항목이 없어요':'연결된 품질 기준이 없어요')+'</td></tr>')+'</tbody></table></div>'+
+ '<div class="cmpwrap"><table class="qst cmpt trmg" data-rz="tr_mg2"><colgroup><col style="width:100px"><col style="width:90px"><col style="width:150px"><col style="width:190px"><col style="width:56px"><col style="width:42px"><col style="width:100px"><col style="width:110px"></colgroup>'+
+ '<thead><tr><th>항목</th><th>구분</th><th>결과</th><th>기준</th><th>단위</th><th>판정</th><th>비고</th><th>시험방법</th></tr></thead><tbody>'+(body||'<tr><td colspan="8">'+(q?'시험항목이 없어요':'연결된 품질 기준이 없어요')+'</td></tr>')+'</tbody></table></div>'+
  (typeof trpFoot==='function'?trpFoot(t):'')}
+// 결과·기준 칸: 내용에 맞춰 높이 자동
+function tmGrow(el){if(!el)return;el.style.height='auto';el.style.height=(el.scrollHeight+2)+'px'}
+function tmGrowAll(){document.querySelectorAll('#trcmp table.trmg textarea.tmt').forEach(tmGrow)}
 // 방향별 결과 입력 → 기존 저장 형식 유지 ("경 x / 위 y", 기준이 방향별이 아니면 가장 불리한 값)
 function tmSetPart(t,r,p,v){const res=(t.qs.res=t.qs.res||{}),sp=qsParts(r.std),old=tmPV(res[r.id]);
  const ls=tmPdf(t).L.filter(l=>l.key===r.id||(!l.key&&(tmN(l.label)===tmN(r.item)||tmAlias(l.label,r.item))));

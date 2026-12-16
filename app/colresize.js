@@ -1,13 +1,15 @@
 // 목록 칸 넓이 조절 (엑셀처럼 머리글 오른쪽 경계를 끌어서 조절, 더블클릭=기본값)
 // 사용법: <table data-rz="고유id"> + <colgroup>(칸마다 <col>) + <thead> 만 있으면 crInit()가 자동 적용 (넓이는 data.json colWidths에 저장)
 let colWidths={};
-function crLoad(r){colWidths=(r&&r.colWidths&&typeof r.colWidths==='object')?r.colWidths:{};
+function crLoad(r){colWidths=(r&&r.colWidths&&typeof r.colWidths==='object')?r.colWidths:{};crMigTm();
  // v1.7.0 이전 생산 관리 넓이(10칸) → 선택 칸(30px) 앞에 붙여 'prod2'로 옮김
  const o=colWidths.prod;if(Array.isArray(o)){if(o.length===10&&!colWidths.prod2)colWidths.prod2=[30,...o];delete colWidths.prod}
  // v1.7.5: 생산 관리 '오더 완료' 뒤에 '재고' 칸(76px) 추가 → 저장된 11칸 넓이에 끼워 넣음
  if(Array.isArray(colWidths.prod2)&&colWidths.prod2.length===11)colWidths.prod2.splice(10,0,76)
  // 분석료 정리: '월/접수일' 칸(66px) 하나를 '접수일'·'결과발행일'(96px) 두 칸으로 → 저장된 10칸 넓이의 첫 칸을 두 칸으로 바꿈
  if(Array.isArray(colWidths.trfee)&&colWidths.trfee.length===10)colWidths.trfee.splice(0,1,96,96)}
+// TEST REPORT 통합 표: 10칸(tr_mg) → 8칸(tr_mg2). 항목·구분·결과·기준 기입·단위·판정·비고·시험방법 너비를 이어받음
+function crMigTm(){const o=colWidths.tr_mg;if(Array.isArray(o)&&o.length===10&&!colWidths.tr_mg2)colWidths.tr_mg2=[o[0],o[1],o[5],o[6],o[4],o[7],o[8],o[9]]}
 function crPayload(){return {colWidths}}
 function crImport(r){crLoad(r);if(r&&r.listSort)lsLoad(r);document.querySelectorAll('table[data-rz]').forEach(crApply)}
 function crCols(t){return [...t.querySelectorAll('colgroup col')]}
