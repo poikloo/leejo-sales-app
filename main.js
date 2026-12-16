@@ -141,6 +141,7 @@ ipcMain.handle('owXlsx',async(e,q,sup,name)=>{const ExcelJS=require('exceljs');c
   const cell=(a,v,o={})=>{const c=ws.getCell(a);c.value=v;c.font={...F,...(o.font||{})};c.alignment={vertical:o.v||'middle',horizontal:o.h||'center',wrapText:o.wrap!==false};if(o.fmt)c.numFmt=o.fmt};
   const box=(r,bd=B)=>{const [a,b]=r.split(':');const s1=ws.getCell(a),s2=ws.getCell(b||a);for(let R=s1.row;R<=s2.row;R++)for(let C=s1.col;C<=s2.col;C++){const c=ws.getCell(R,C),o={...(c.border||{})};if(R===s1.row&&bd.top)o.top=bd.top;if(R===s2.row&&bd.bottom)o.bottom=bd.bottom;if(C===s1.col&&bd.left)o.left=bd.left;if(C===s2.col&&bd.right)o.right=bd.right;c.border=o}};
   const mg=(r,v,o={})=>{if(r.includes(':'))ws.mergeCells(r);cell(r.split(':')[0],v,o);if(!o.nb)box(r,o.bd||B)};
+  const LB=(k,d)=>{const v=q.lb&&q.lb[k];return v!=null&&v!==''?v:d};
   const ko=s=>{const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(String(s||''));return m?m[1]+'년 '+(+m[2])+'월 '+(+m[3])+'일':String(s||'')};
   // 머리: 로고 · 제목
   ws.getRow(1).height=32;ws.getRow(2).height=22;ws.getRow(3).height=12;
@@ -149,10 +150,10 @@ ipcMain.handle('owXlsx',async(e,q,sup,name)=>{const ExcelJS=require('exceljs');c
   // 받는 곳 · 날짜 · 결재
   ws.getRow(4).height=20;ws.getRow(5).height=26;ws.getRow(6).height=4;
   mg('A4:B4',q.vendor||'',{nb:1,font:{size:12}});ws.getCell('A4').border={bottom:thin};ws.getCell('B4').border={bottom:thin};
-  cell('C4','귀하',{nb:1,h:'left',font:{size:12}});
+  cell('C4',LB('gwh','귀하'),{nb:1,h:'left',font:{size:12}});
   mg('A5:D5',ko(q.date),{nb:1,font:{size:10}});
   const sg=(Array.isArray(q.sign)&&q.sign.length?q.sign:['담당','과장','부장','상무','사장']).slice(0,7).map(x=>String(x==null?'':x)),n=sg.length;
-  ws.mergeCells('G4:G5');cell('G4','결\n재',{font:{size:8.5}});box('G4:G5');
+  ws.mergeCells('G4:G5');cell('G4',LB('sign','결\n재'),{font:{size:8.5}});box('G4:G5');
   if(n===5)sg.forEach((x,i)=>{const c=L(8+i);mg(c+'4',x,{font:{size:8}});mg(c+'5','')});
   else{ // 5칸이 아니면 H~L 5개 열을 칸 수만큼 나눠 합침
     const cuts=[8];for(let i=1;i<=n;i++)cuts.push(8+Math.round(i*5/n));
@@ -161,15 +162,15 @@ ipcMain.handle('owXlsx',async(e,q,sup,name)=>{const ExcelJS=require('exceljs');c
   }
   // 오더 정보
   ws.getRow(7).height=23;ws.getRow(8).height=23;ws.getRow(9).height=0.1;ws.getRow(9).hidden=true;
-  mg('A7','LI NO.');mg('B7',q.liNo||'');mg('C7','원발주처');mg('D7',q.client||'');mg('E7','납기일',{font:{size:8.5}});mg('F7',q.due||'');mg('G7:G8','납품처');mg('H7:L8',q.dest||'',{font:{size:12,bold:true}});
-  mg('A8','PO NO.');mg('B8',q.poNo||'');mg('C8','담당자');mg('D8',q.manager||'',{font:{size:8}});mg('E8','참조',{font:{size:8.5}});mg('F8',q.ref||'',{font:{size:8}});
+  mg('A7',LB('liNo','LI NO.'));mg('B7',q.liNo||'');mg('C7',LB('origin','원발주처'));mg('D7',q.client||'');mg('E7',LB('due','납기일'),{font:{size:8.5}});mg('F7',q.due||'');mg('G7:G8',LB('dest','납품처'));mg('H7:L8',q.dest||'',{font:{size:12,bold:true}});
+  mg('A8',LB('poNo','PO NO.'));mg('B8',q.poNo||'');mg('C8',LB('manager','담당자'));mg('D8',q.manager||'',{font:{size:8}});mg('E8',LB('ref','참조'),{font:{size:8.5}});mg('F8',q.ref||'',{font:{size:8}});
   // 품명 · 가공구분
   ws.getRow(10).height=24;
-  mg('A10','품명');mg('B10:E10',q.item||'',{font:{bold:true}});mg('F10','가공구분');mg('G10:L10',q.procName||'',{font:{bold:true}});
+  mg('A10',LB('item','품명'));mg('B10:E10',q.item||'',{font:{bold:true}});mg('F10',LB('procType','가공구분'));mg('G10:L10',q.procName||'',{font:{bold:true}});
   // COLOR
   ws.getRow(11).height=18;
   const ob={top:thin,bottom:thin};
-  mg('A11:C11','COLOR',{bd:{...ob,left:thin}});mg('D11','수량',{bd:ob});mg('E11','단위',{bd:ob});mg('F11','비고',{bd:{...ob,right:thin}});mg('G11:L11','작업, 주의 사항');
+  mg('A11:C11',LB('color','COLOR'),{bd:{...ob,left:thin}});mg('D11',LB('qty','수량'),{bd:ob});mg('E11',LB('unit','단위'),{bd:ob});mg('F11',LB('memo','비고'),{bd:{...ob,right:thin}});mg('G11:L11',LB('notes','작업, 주의 사항'));
   const ls=q.lines||[],nr=Math.max(8,ls.length),R0=12,RT=R0+nr;
   for(let k=0;k<nr;k++){const r=R0+k,l=ls[k]||{},bb=k===nr-1?{bottom:thin}:{};
     ws.getRow(r).height=16;
@@ -177,12 +178,12 @@ ipcMain.handle('owXlsx',async(e,q,sup,name)=>{const ExcelJS=require('exceljs');c
   const tq=ls.reduce((a,l)=>a+(+l.qty||0),0),tu=[...new Set(ls.filter(l=>l.qty!==''&&l.qty!=null).map(l=>l.unit))];
   ws.getRow(RT).height=16;
   const db={top:{style:'double'},bottom:thin};
-  mg('A'+RT+':C'+RT,'TOTAL',{bd:{...db,left:thin}});mg('D'+RT,tq||null,{fmt:'#,##0.##',font:{bold:true},bd:db});mg('E'+RT,tq&&tu.length===1?tu[0]:'',{bd:db});mg('F'+RT,'',{bd:{...db,right:thin}});
+  mg('A'+RT+':C'+RT,LB('total','TOTAL'),{bd:{...db,left:thin}});mg('D'+RT,tq||null,{fmt:'#,##0.##',font:{bold:true},bd:db});mg('E'+RT,tq&&tu.length===1?tu[0]:'',{bd:db});mg('F'+RT,'',{bd:{...db,right:thin}});
   const RI=RT+1;ws.getRow(RI).height=100;
   mg('A'+RI+':F'+RI,q.notes||'',{h:'left',v:'top'});
   const work=[q.shrink!==''&&q.shrink!=null?'가공 축: '+q.shrink+'%':'',q.src?'원단 입고처: '+q.src:'',q.work||''].filter(Boolean).join('\n');
   mg('G12:L'+RI,work,{h:'left',v:'top'});
-  const RB=RI+1;ws.getRow(RB).height=19;mg('A'+RB+':F'+RB,'비 고');mg('G'+RB+':L'+RB,'SHIPPING MARK');
+  const RB=RI+1;ws.getRow(RB).height=19;mg('A'+RB+':F'+RB,LB('remarks','비 고'));mg('G'+RB+':L'+RB,LB('mark','SHIPPING MARK'));
   const RM=RB+1,RE=RB+8;for(let r=RM;r<=RE;r++)ws.getRow(r).height=20;
   mg('A'+RM+':F'+RE,q.memo||'',{h:'left',v:'top'});
   const RX=RE+1,RZ=RE+4;for(let r=RX;r<=RZ;r++)ws.getRow(r).height=11.5;
