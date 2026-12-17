@@ -405,6 +405,8 @@ ipcMain.handle('bidXlsx',async(e,d,name)=>{const ExcelJS=require('exceljs');cons
   sheet('로우데이터','군 입찰 계약 업체 현황',2,['공고일','품  명','공고명','계약업체','금액 (원)','수요기관','연도','비고 / 컨소시엄'],d.raw||[],0,[5]);
   sheet('품명별 현황','품명별 계약 현황',3,d.itemH||[],d.item||[],(d.itemH||[]).length,(d.itemH||[]).map((_,i)=>i+1).filter(c=>c>=3&&c<(d.itemH||[]).length));
   sheet('계약업체별 현황','계약업체별 수주 현황',3,d.coH||[],d.co||[],(d.coH||[]).length,(d.coH||[]).map((_,i)=>i+1).filter(c=>c>=3&&c<(d.coH||[]).length));
+   if(d.ag)sheet('수요기관별 현황','수요기관별 계약 현황',3,d.agH||[],d.ag||[],(d.agH||[]).length,(d.agH||[]).map((_,i)=>i+1).filter(c=>c>=3&&c<(d.agH||[]).length));
+   if(d.yr)sheet('연도별 현황','연도별 계약 현황',3,d.yrH||[],d.yr||[],4,[3]);
   let p=process.env.IJO_XLSX;if(!p){const rr=await dialog.showSaveDialog(win,{defaultPath:path.join(app.getPath('documents'),path.basename(String(name||'입찰계약.xlsx'))),filters:[{name:'Excel',extensions:['xlsx']}]});if(rr.canceled)return null;p=rr.filePath}
   await wb.xlsx.writeFile(p);return p});
 ipcMain.handle('ctImportPick',async()=>{let f=process.env.IJO_CT_XLSX;if(!f){const r=await dialog.showOpenDialog(win,{filters:[{name:'Excel / CSV',extensions:['xlsx','csv']}],properties:['openFile']});if(r.canceled||!r.filePaths[0])return null;f=r.filePaths[0]}
