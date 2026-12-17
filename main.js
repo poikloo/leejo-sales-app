@@ -409,6 +409,15 @@ ipcMain.handle('bidXlsx',async(e,d,name)=>{const ExcelJS=require('exceljs');cons
    if(d.yr)sheet('연도별 현황','연도별 계약 현황',3,d.yrH||[],d.yr||[],4,[3]);
   let p=process.env.IJO_XLSX;if(!p){const rr=await dialog.showSaveDialog(win,{defaultPath:path.join(app.getPath('documents'),path.basename(String(name||'입찰계약.xlsx'))),filters:[{name:'Excel',extensions:['xlsx']}]});if(rr.canceled)return null;p=rr.filePath}
   await wb.xlsx.writeFile(p);return p});
+// 업무 노트 엑셀 저장: 시트 여러 개 [{name,head,rows}]
+ipcMain.handle('wnXlsx',async(e,sheets,name)=>{const ExcelJS=require('exceljs');const wb=new ExcelJS.Workbook();const B={top:{style:'thin'},left:{style:'thin'},bottom:{style:'thin'},right:{style:'thin'}},FN={name:'맑은 고딕'};
+  (sheets||[]).forEach(s=>{const ws=wb.addWorksheet(String(s.name||'Sheet').slice(0,30).replace(/[\\/?*\[\]:]/g,' '));const head=s.head||[],rows=s.rows||[];
+    const h=ws.addRow(head);h.eachCell(c=>{c.font={...FN,bold:true};c.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFF2F2F2'}};c.border=B;c.alignment={horizontal:'center',vertical:'middle'}});
+    rows.forEach(r=>{const x=ws.addRow(r);for(let c=1;c<=head.length;c++){const cc=x.getCell(c);cc.border=B;cc.font={...FN};cc.alignment={vertical:'top',wrapText:true};if(typeof cc.value==='number')cc.numFmt='#,##0'}});
+    ws.views=[{state:'frozen',ySplit:1}];
+    head.forEach((t,i)=>{ws.getColumn(i+1).width=Math.min(50,Math.max(8,String(t).length*2+4,...rows.slice(0,500).map(r=>Math.max(0,...String(r[i]??'').split('\n').map(l=>l.length))*1.5)))})});
+  let p=process.env.IJO_XLSX;if(!p){const rr=await dialog.showSaveDialog(win,{defaultPath:path.join(app.getPath('documents'),path.basename(String(name||'업무노트.xlsx'))),filters:[{name:'Excel',extensions:['xlsx']}]});if(rr.canceled)return null;p=rr.filePath}
+  await wb.xlsx.writeFile(p);return p});
 ipcMain.handle('ctImportPick',async()=>{let f=process.env.IJO_CT_XLSX;if(!f){const r=await dialog.showOpenDialog(win,{filters:[{name:'Excel / CSV',extensions:['xlsx','csv']}],properties:['openFile']});if(r.canceled||!r.filePaths[0])return null;f=r.filePaths[0]}
   const name=path.basename(f);if(/\.csv$/i.test(f))return {name,rows:csvRows(fs.readFileSync(f,'utf8').replace(/^\uFEFF/,''))};
   const ExcelJS=require('exceljs');const wb=new ExcelJS.Workbook();await wb.xlsx.readFile(f);const ws=wb.worksheets[0];if(!ws)return {name,rows:[]};

@@ -11,7 +11,7 @@ contextBridge.exposeInMainWorld('api',{
   stockImportPick:()=>ipcRenderer.invoke('stockImportPick'),
   stockXlsx:(d,n)=>ipcRenderer.invoke('stockXlsx',d,n),
   salesImportPick:()=>ipcRenderer.invoke('salesImportPick'),
-  bidImportPick:()=>ipcRenderer.invoke('bidImportPick'),bidXlsx:(d,n)=>ipcRenderer.invoke('bidXlsx',d,n),ctImportPick:()=>ipcRenderer.invoke('ctImportPick'),
+  wnXlsx:(d,n)=>ipcRenderer.invoke('wnXlsx',d,n),bidImportPick:()=>ipcRenderer.invoke('bidImportPick'),bidXlsx:(d,n)=>ipcRenderer.invoke('bidXlsx',d,n),ctImportPick:()=>ipcRenderer.invoke('ctImportPick'),
   trImportPick:()=>ipcRenderer.invoke('trImportPick'),
   ctTemplate:h=>ipcRenderer.invoke('ctTemplate',h),
   preImportBackup:()=>ipcRenderer.invoke('preImportBackup'),
