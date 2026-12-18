@@ -156,9 +156,9 @@ async function qsPatDel(pid){const q=qsGet(qsSel);if(!q)return;if(!await uiConfi
 // ===== 판정: 기준 문자열 vs 결과 =====
 const qsNum=s=>{s=String(s||'').replace(/,/g,'').replace(/급/g,'').trim();const m=s.match(/^(\d+)\s*-\s*(\d+)$/);if(m&&+m[2]-+m[1]===1)return (+m[1]+ +m[2])/2;const n=s.match(/-?\d+(?:\.\d+)?/);return n?+n[0]:NaN};
 // "경 800 이상 / 위 700 이상" 처럼 구분이 한 칸에 같이 있는 기준: 결과도 "경 950 / 위 780"
-const QS_PT=/^\s*(경사|위사|건조|습윤|경|위|건|습|종|횡|MD|CD)(?!(?!방향)[\uac00-\ud7a3])\s*(?:방향)?\s*[:]?\s*/i;
+const QS_PT=/^\s*(경사|위사|건조|습윤|길이|세로|웨일|폭|가로|코스|경|위|건|습|종|횡|MD|CD|TD)(?!(?!방향)[\uac00-\ud7a3])\s*(?:방향)?\s*[:]?\s*/i;
 // 구분 표기 통일: 경사→경, 건조→건 …
-const qsPK=k=>{k=String(k||'').toUpperCase();return {경사:'경',위사:'위',건조:'건',습윤:'습'}[k]||k};
+const qsPK=k=>{k=String(k||'').toUpperCase();return {경사:'경',위사:'위',건조:'건',습윤:'습',길이:'경',세로:'경',웨일:'경',폭:'위',가로:'위',코스:'위',TD:'위'}[k]||k};
 const qsParts=v=>{const L=String(v||'').split('/').map(x=>x.trim()).filter(Boolean),o={};for(const x of L){const m=x.match(QS_PT);if(!m)return null;o[qsPK(m[1])]=x.slice(m[0].length).trim()}return Object.keys(o).length>1?o:null};
 function qsJudge(std,res){const sp=qsParts(std);if(sp){const rp=qsParts(res)||(()=>{const m=String(res||'').match(QS_PT);return m?{[qsPK(m[1])]:String(res).slice(m[0].length).trim()}:null})();if(!rp)return null;const J=Object.keys(sp).map(k=>rp[k]?qsJudge1(sp[k],rp[k]):null);return J.includes(false)?false:J.every(x=>x===true)?true:null}return qsJudge1(std,res)}
 function qsJudge1(std,res){std=String(std||'').replace(/,/g,'').trim();res=String(res||'').trim();if(!res||!std||std==='-')return null;

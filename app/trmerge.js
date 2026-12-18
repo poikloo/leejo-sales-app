@@ -111,7 +111,9 @@ function tmHTML(t){const {rows,q}=tmRows(t);
   const resC=r.edit?ta('data-k="'+esc(r.k)+'"'+(r.p?' data-p="'+r.p+'"':'')+' oninput="trCmpIn(this);tmGrow(this)"','',r.pdf).replace('></textarea>','>'+esc(r.val)+'</textarea>')
    :r.pdfOnly?ta('data-pk="'+esc(r.pk)+'" oninput="tmPx(this);tmGrow(this)"',r.val,''):'';
   const mk=r.marks.map(m=>ta('data-mk="'+esc(m.mk)+'" oninput="trpSt(this);tmGrow(this)"',m.text,r.std||'')).join('')
-   ||(r.pdfOnly?ta('data-ps="'+esc(r.pk)+'" oninput="tmPs(this);tmGrow(this)"',r.pst||'',''):'');
+   ||(r.pdfOnly?ta('data-ps="'+esc(r.pk)+'" oninput="tmPs(this);tmGrow(this)"',r.pst||'',''):'')
+   // 성적서에 결과가 없는 품질 기준 줄: 기준 칸에 품질 기준 값을 보여 줌
+   ||(!r.pdfOnly&&r.std&&String(r.std).trim()!=='-'&&typeof TRP!=='undefined'&&TRP.fmt?'<textarea rows="1" class="tmt" readonly>'+esc(TRP.fmt(r.std,r.j,false)||r.std)+'</textarea>':'');
   const canJ=r.edit||r.marks.length;
   return '<tr class="'+(r.j===false?'x':'')+(r.sub?' sub':'')+(r.unc?' tmu':'')+'"'+(r.unc?' title="'+esc(r.unc)+'"':'')+'>'+'<td class="l">'+nm('tmn',r.nk,r.item,'tmName')+'</td><td class="l">'+nm('tmd',r.dk,r.div||'','tmDiv')+'</td>'+
    '<td>'+resC+'</td><td class="tmmk">'+mk+'</td><td>'+esc(r.unit||'')+'</td>'+

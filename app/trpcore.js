@@ -32,7 +32,7 @@ function parseCover(pg){const L=toLines(pg.items),m={},H=pg.h;let tblLow=null,bo
 // '기준' 칸이 없는 성적서(방염시험 등)는 [구분 | 시험결과]까지만 있음
 const isHdr=l=>{const n=nz(l.text);return /구분/.test(n)&&/시험결과/.test(n)&&/(기준|시험결과)$/.test(n)};
 // 시험결과 아래 2단 머리글: (1단) 잔염시간(s) | 탄화길이(cm) → (2단) 경사 | 위사 | 경사 | 위사
-const DIRX=/^(경사?|위사?|경방향|위방향|건|습|종방향|횡방향|MD|CD)$/i;
+const DIRX=/^(경사?|위사?|경방향|위방향|건|습|종방향|횡방향|MD|CD|TD|길이방향?|세로방향?|웨일|폭방향?|가로방향?|코스|warp|weft|wale|course)$/i;
 const rightItems=(l,a)=>l.items.filter(i=>i.x+(i.w||0)/2>=a);
 const dirSegs=(l,a)=>{const it=rightItems(l,a);if(it.length<2)return null;const S=segs({items:it},8);return S.length>=2&&S.every(s=>DIRX.test(nz(s.text)))?S:null};
 const numOf=s=>{const m=String(s||'').replace(/,/g,'').match(/-?\d+(?:\.\d+)?/);return m?+m[0]:NaN};
@@ -111,12 +111,12 @@ async function readPdf(pdfjs,bytes,opt){const doc=await pdfjs.getDocument({...(o
 // 시험방법 번호: KS K 0514 → 0514, KS K ISO 105 C10 → C10, KS K ISO 13937-1 → 13937
 function mkeys(s){s=nz(s).toUpperCase();const o=new Set();let m;const re=/(?:KS[A-Z]?|ISO|AATCC|ASTM)(?:ISO)?(105)?([A-Z]\d{2}|\d{2,5})/g;
  while((m=re.exec(s)))o.add(m[1]&&/^[A-Z]/.test(m[2])?m[2]:m[1]?'105':m[2]);return o}
-const KW=[['질량','중량','무게'],['밀도'],['조직'],['인장'],['인열'],['파열'],['일광','내광'],['세탁견뢰'],['땀'],['마찰'],['승화'],['드라이','드라이클리닝'],['내수','정수압'],['발수','습윤저항','스프레이'],['ph'],['혼용'],['수축','치수변화'],['통기'],['두께'],['폭'],['포름알데'],['신도','신장'],['난연','방염'],['잔염'],['탄화']];
+const KW=[['질량','중량','무게'],['밀도'],['조직'],['인장'],['인열'],['파열'],['일광','내광','인공광'],['세탁견뢰'],['땀'],['마찰'],['승화'],['드라이','드라이클리닝'],['내수','정수압'],['발수','습윤저항','스프레이'],['ph'],['혼용'],['수축','치수변화'],['통기'],['두께'],['폭'],['포름알데'],['신도','신장'],['난연','방염'],['잔염'],['탄화'],['해수견뢰'],['내후견뢰'],['물견뢰'],['열압견뢰','승화견뢰'],['염소견뢰','염소표백견뢰'],['산화질소견뢰','질소산화물견뢰'],['오존견뢰']];
 // ===== 시험항목 이름 별칭 (같은 시험을 성적서·품질 기준이 다른 이름으로 적을 때 하나로 봄) =====
 // 한 줄 = 같은 시험. 공백·괄호는 무시하고 비교. 새 별칭은 해당 줄에 추가하거나 줄을 새로 넣으면 됨.
 const TR_ALIAS=[
  ['발수도','표면습윤저항성','표면습윤저항','스프레이시험','발수성'],
- ['일광견뢰도','내광견뢰도'],
+ ['일광견뢰도','내광견뢰도','인공광견뢰도','인공광견뢰'],
  ['질량','단위면적당질량','평량','무게','중량'],
  ['밀도','직물밀도','올수','경사밀도','위사밀도'],
  ['인장강도','인장강력'],
@@ -143,7 +143,7 @@ const aliasUser=(a,b)=>{const ua=userCanon(a),ub=userCanon(b);return !!(alN(ua)&
 const KW_FLAME=22,KW_MET=23;// 22 난연/방염 · 23 잔염 · 24 탄화
 const kws=s=>{s=nz(s).toLowerCase().replace(/\(.*?\)/g,'');const o=new Set();KW.forEach((g,i)=>{if(g.some(w=>s.includes(w.toLowerCase())))o.add(i)});if(s.includes('세탁')&&!s.includes('견뢰')&&!s.includes('치수')&&!s.includes('수축'))o.add(7);return o};
 // 구분 키: 경사/경사방향/경 → 경, 위사 → 위, 건/습, 변퇴색 → 변퇴, (오염) 면 → 오염면
-const dk=s=>{s=nz(s).replace(/[()]/g,'').replace(/방향$/,'');if(!s||s==='-')return '';if(/^(경사?|warp|md|종)/i.test(s))return '경';if(/^(위사?|weft|cd|횡)/i.test(s))return '위';if(/^건/.test(s))return '건';if(/^습/.test(s))return '습';if(/^변퇴/.test(s))return '변퇴';if(/^오염/.test(s))return '오염'+s.replace(/^오염/,'');if(/경사|경방향|\bwarp\b/i.test(s)&&!/위사|위방향/.test(s))return '경';if(/위사|위방향|\bweft\b/i.test(s)&&!/경사|경방향/.test(s))return '위';return s};
+const dk=s=>{s=nz(s).replace(/[()]/g,'').replace(/방향$/,'');if(!s||s==='-')return '';if(/^(경사?|warp|md|종)/i.test(s))return '경';if(/^(위사?|weft|cd|횡)/i.test(s))return '위';if(/^(길이|세로|웨일|wale|length)$/i.test(s))return '경';if(/^(폭|가로|코스|td|course|width)$/i.test(s))return '위';if(/^건/.test(s))return '건';if(/^습/.test(s))return '습';if(/^변퇴/.test(s))return '변퇴';if(/^오염/.test(s))return '오염'+s.replace(/^오염/,'');if(/경사|경방향|\bwarp\b/i.test(s)&&!/위사|위방향/.test(s))return '경';if(/위사|위방향|\bweft\b/i.test(s)&&!/경사|경방향/.test(s))return '위';return s};
 const PK={경:'경',위:'위',건:'건',습:'습'};
 // ---- 처리 조건 묶음: 제시상태/원상태 → 제시, N회 침지 후 → 침지후, 내후 처리 후 → 내후처리후. 평균 줄은 바로 앞 묶음 ----
 function gk(s){s=nz(s);if(!s)return '';if(/내후/.test(s))return '내후처리후';if(/침지/.test(s))return '침지후';if(/원상태|제시상태|^제시/.test(s))return '제시';return ''}
