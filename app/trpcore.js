@@ -129,6 +129,7 @@ const TR_ALIAS=[
  ['땀견뢰도','땀염색견뢰도'],
  ['드라이클리닝견뢰도','드라이견뢰도'],
  ['혼용률','혼용율','섬유혼용률','조성섬유'],
+ ['접착강도','박리강도'],
 ];
 const alN=s=>nz(s).toLowerCase().replace(/\(.*?\)/g,'').replace(/[\[\]{}<>·,.:;\/-]/g,'');
 const ALIAS_IX=(()=>{const m=new Map();TR_ALIAS.forEach((g,i)=>g.forEach(a=>m.set(alN(a),i)));return m})();
