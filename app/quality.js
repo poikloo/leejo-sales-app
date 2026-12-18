@@ -156,9 +156,11 @@ async function qsPatDel(pid){const q=qsGet(qsSel);if(!q)return;if(!await uiConfi
 // ===== 판정: 기준 문자열 vs 결과 =====
 const qsNum=s=>{s=String(s||'').replace(/,/g,'').replace(/급/g,'').trim();const m=s.match(/^(\d+)\s*-\s*(\d+)$/);if(m&&+m[2]-+m[1]===1)return (+m[1]+ +m[2])/2;const n=s.match(/-?\d+(?:\.\d+)?/);return n?+n[0]:NaN};
 // "경 800 이상 / 위 700 이상" 처럼 구분이 한 칸에 같이 있는 기준: 결과도 "경 950 / 위 780"
-const QS_PT=/^\s*(경|위|건|습|종|횡|MD|CD)\s*[:]?\s*/i;
-const qsParts=v=>{const L=String(v||'').split('/').map(x=>x.trim()).filter(Boolean),o={};for(const x of L){const m=x.match(QS_PT);if(!m)return null;o[m[1].toUpperCase()]=x.slice(m[0].length).trim()}return Object.keys(o).length>1?o:null};
-function qsJudge(std,res){const sp=qsParts(std);if(sp){const rp=qsParts(res)||(()=>{const m=String(res||'').match(QS_PT);return m?{[m[1].toUpperCase()]:String(res).slice(m[0].length).trim()}:null})();if(!rp)return null;const J=Object.keys(sp).map(k=>rp[k]?qsJudge1(sp[k],rp[k]):null);return J.includes(false)?false:J.every(x=>x===true)?true:null}return qsJudge1(std,res)}
+const QS_PT=/^\s*(경사|위사|건조|습윤|경|위|건|습|종|횡|MD|CD)(?!(?!방향)[\uac00-\ud7a3])\s*(?:방향)?\s*[:]?\s*/i;
+// 구분 표기 통일: 경사→경, 건조→건 …
+const qsPK=k=>{k=String(k||'').toUpperCase();return {경사:'경',위사:'위',건조:'건',습윤:'습'}[k]||k};
+const qsParts=v=>{const L=String(v||'').split('/').map(x=>x.trim()).filter(Boolean),o={};for(const x of L){const m=x.match(QS_PT);if(!m)return null;o[qsPK(m[1])]=x.slice(m[0].length).trim()}return Object.keys(o).length>1?o:null};
+function qsJudge(std,res){const sp=qsParts(std);if(sp){const rp=qsParts(res)||(()=>{const m=String(res||'').match(QS_PT);return m?{[qsPK(m[1])]:String(res).slice(m[0].length).trim()}:null})();if(!rp)return null;const J=Object.keys(sp).map(k=>rp[k]?qsJudge1(sp[k],rp[k]):null);return J.includes(false)?false:J.every(x=>x===true)?true:null}return qsJudge1(std,res)}
 function qsJudge1(std,res){std=String(std||'').replace(/,/g,'').trim();res=String(res||'').trim();if(!res||!std||std==='-')return null;
  const v=qsNum(res);let m;
  if((m=std.match(/^±\s*(\d+(?:\.\d+)?)/)))return isNaN(v)?null:Math.abs(v)<=+m[1];
@@ -208,8 +210,8 @@ new MutationObserver(()=>{const sel=document.getElementById('tc_q');if(tcQP&&(!s
 document.addEventListener('mousedown',e=>{if(tcQP&&!tcQP.contains(e.target)&&!(e.target.closest&&e.target.closest('#tc_q')))tcQPClose()},true);
 window.addEventListener('resize',tcQPClose);document.addEventListener('scroll',e=>{if(tcQP&&!tcQP.contains(e.target))tcQPClose()},true);
 (()=>{const s=document.createElement('style');s.textContent='.tcqpop{position:fixed;z-index:99990;max-width:min(520px,96vw);background:#fff;border:1px solid #c3c4c7;border-radius:8px;box-shadow:0 6px 20px rgba(0,0,0,.18);padding:6px;display:flex;flex-direction:column;gap:6px}.tcqps{display:flex}.tcqps .sxw{flex:1}.tcqps input{width:100%;box-sizing:border-box;padding:5px 6px}.tcqpl{max-height:320px;overflow:auto}.tcqpi{padding:5px 8px;border-radius:5px;cursor:pointer;font-size:13px;display:flex;gap:8px;justify-content:space-between;white-space:nowrap}.tcqpi:hover,.tcqpi.hi{background:#eef3fb}.tcqpi.cur{font-weight:bold;color:#1d4f91}.tcqpc{color:#1d4f91}';document.head.appendChild(s)})();
-function trCmpLink(){const t=trs.find(x=>x.id===trCmpId);if(!t)return;const q=qsGet($('tc_q').value);t.qs=q?{id:q.id,fab:(q.fabrics.find(f=>f.id===$('tc_f').value)||q.fabrics[0]||{}).id||'',res:(t.qs&&t.qs.res)||{}}:undefined;if(!q)delete t.qs;trCmpRender()}
-function trCmpQ(){const t=trs.find(x=>x.id===trCmpId);if(!t)return;const q=qsGet($('tc_q').value);if(q){t.qs={id:q.id,fab:(q.fabrics[0]||{}).id||'',res:(t.qs&&t.qs.res)||{}}}else delete t.qs;trCmpRender()}
+function trCmpLink(){const t=trs.find(x=>x.id===trCmpId);if(!t)return;const q=qsGet($('tc_q').value);t.qs=q?{id:q.id,fab:(q.fabrics.find(f=>f.id===$('tc_f').value)||q.fabrics[0]||{}).id||'',res:(t.qs&&t.qs.res)||{}}:undefined;if(!q)delete t.qs;if(t&&t.qs&&typeof trpFill==='function'&&typeof trpC!=='undefined'&&trpC[t.id]&&trpC[t.id].P&&!trpC[t.id].P.scanned)trpFill(t,trpC[t.id].P,false);trCmpRender()}
+function trCmpQ(){const t=trs.find(x=>x.id===trCmpId);if(!t)return;const q=qsGet($('tc_q').value);if(q){t.qs={id:q.id,fab:(q.fabrics[0]||{}).id||'',res:(t.qs&&t.qs.res)||{}}}else delete t.qs;if(t&&t.qs&&typeof trpFill==='function'&&typeof trpC!=='undefined'&&trpC[t.id]&&trpC[t.id].P&&!trpC[t.id].P.scanned)trpFill(t,trpC[t.id].P,false);trCmpRender()}
 function trCmpCalc(t,q,f){const res=(t.qs&&t.qs.res)||{},L=[];let prev=null;
  (f?f.rows:[]).forEach(r=>{const S=trSubs(t,r);if(!S.length||(res[r.id]||(t.qs.jd&&r.id in t.qs.jd)))L.push({k:r.id,item:r.item,div:r.div,same:r.item===prev,j:trJ(t,r),label:r.item+(r.div&&r.div!=='-'?`(${r.div})`:'')});S.forEach(x=>L.push({k:x.k,item:r.item,div:x.label,j:trJS(t,r,x),label:`${r.item}(${x.label})`,sub:1}));prev=r.item});
  const pats=q?q.patterns.filter(p=>!p.applies||!f||p.applies.split(/[,·]/).map(s=>gsN(s)).includes(gsN(f.name))):[];

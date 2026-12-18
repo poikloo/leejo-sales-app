@@ -47,10 +47,14 @@ const trpVMsg=(v,n)=>v.k==='ng'||v.k==='ok'||v.k==='part'?`${v.text.replace('판
 // 기입 위치·글자·판정
 function trpPlan(t,P){const T=trpT(t),M=[],jd=(t.qs&&t.qs.jd)||{};
  trpRows(t,P).forEach(({b,A},bi)=>{const R=b.rows.map((x,i)=>{const a=A[i],mk=`${b.page}:${Math.round(x.y)}${x.cx?':'+x.cx:''}`,j0=a?(a.part&&(a.key+'@'+String(a.part).toUpperCase()) in jd?jd[a.key+'@'+String(a.part).toUpperCase()]:a.key in jd?jd[a.key]:trpJ(a,x.res)):null;return {mk,x,a,j:j0,txt:a?(j0===true&&!a.part&&gsN(a.std)===gsN(x.res)&&!/^[\d.\s]+$/.test(x.res)?'✓':TRP.fmt(a.std,j0,a.fast)):''}});
+  // 세부 줄로 나누는 항목(세탁견뢰도 세부 항목 · 내수도 등 여러 번 측정): 줄마다 기준을 기입하고 세부별 기준으로 판정
+  if(typeof tmSplitKind==='function'){const G0=new Map();R.forEach(r=>{if(r.a&&!r.a.fast&&!r.a.part){if(!G0.has(r.a.key))G0.set(r.a.key,[]);G0.get(r.a.key).push(r)}});
+   G0.forEach(g=>{const kind=tmSplitKind(g.map(r=>({sub:r.x.sub||'',dir:tmDir(r.x.sub)})));if(!kind)return;
+    g.forEach(r=>{const std=tmSubStdOf(r.a.std,r.x.sub,kind),j0=r.a.key in jd?jd[r.a.key]:trpJ({...r.a,std},r.x.res);r.sp=1;r.j=j0;r.txt=TRP.fmt(std,j0,r.a.fast)})})}
   const lb=String(b.item||'').replace(/\(.*?\)/g,'').replace(/\s+/g,' ').trim()||b.title;let G;
   // 기입 묶음: 이어진 줄 중 같은 기준 항목(key)·같은 방향(part)·같은 기입 글자끼리 한 번만 기입 — 제시/침지후 같은 묶음은 각자 자기 줄들 옆에
   const gkOf=r=>r.a?r.a.key+'|'+(r.a.part||'')+'|'+r.txt:'';
-  const chunks=[];R.forEach(r=>{const c=chunks[chunks.length-1];if(c&&!b.mx&&r.a&&r.txt&&!r.a.part&&gkOf(c[0])===gkOf(r))c.push(r);else chunks.push([r])});
+  const chunks=[];R.forEach(r=>{const c=chunks[chunks.length-1];if(c&&!b.mx&&r.a&&r.txt&&!r.a.part&&!r.sp&&gkOf(c[0])===gkOf(r))c.push(r);else chunks.push([r])});
   G=[];chunks.forEach(C=>{if(C.length>1){const avg=C.find(r=>/^평균/.test(TRP.nz(r.x.sub)));let y;if(avg)y=avg.x.y;else{const n=C.length;y=n%2?C[(n-1)/2].x.y:(C[n/2-1].x.y+C[n/2].x.y)/2}
     const mk=`${b.page}:${Math.round(avg?avg.x.y:C[0].x.y)}`;G.push({mk,y,auto:C[0].txt,j:C.some(r=>r.j===false)?false:C.every(r=>r.j===true)?true:null,label:lb,sub:avg?'평균':'전체',res:avg?avg.x.res:C.map(r=>r.x.res).join(' / '),key:C[0].a.key,y0:C[0].x.y,y1:C[C.length-1].x.y})}
    else{const r=C[0];G.push({mk:r.mk,y:r.x.y,auto:r.txt,j:r.j,label:lb,sub:r.x.sub,res:r.x.res,key:r.a&&r.a.key,sx:r.x.sx,sw:r.x.sw,y0:r.x.y,y1:r.x.y})}});

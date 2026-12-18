@@ -8,7 +8,7 @@ const TM_DIR={경:'경사방향',위:'위사방향',건:'건조',습:'습윤'};
 const tmDir=s=>{const k=typeof TRP!=='undefined'&&TRP.dk?TRP.dk(s):'';return TM_DIR[k]?k:''};
 const tmDivLbl=d=>{const k=tmDir(d);return k&&/^(경사?|위사?)\s*(방향)?$/.test(String(d||'').trim())?TM_DIR[k]:(d&&d!=='-'?d:'')};
 // "경 1700 / 위 1400" 또는 한쪽만 "경 1700"
-const tmPV=v=>{const sp=qsParts(v);if(sp)return sp;const s=String(v||'').trim(),m=s.match(QS_PT);return m?{[m[1].toUpperCase()]:s.slice(m[0].length).trim()}:null};
+const tmPV=v=>{const sp=qsParts(v);if(sp)return sp;const s=String(v||'').trim(),m=s.match(QS_PT);return m?{[qsPK(m[1])]:s.slice(m[0].length).trim()}:null};
 const tmJoin=(ps,o)=>ps.map(p=>o[p]?p+' '+o[p]:'').filter(Boolean).join(' / ');
 // 기준 한 줄 판정 (등급 숫자만 = 이상)
 const tmJ1=(std,v)=>{if(!v)return null;std=String(std||'').trim();return /^(-?\d+(?:\.\d+)?)(\s*[-~]\s*\d+(?:\.\d+)?)?$/.test(std)||/급/.test(std)&&!/이상|이하/.test(std)?qsJudge1(std.replace(/급/g,'').trim()+' 이상',v):qsJudge1(std,v)};
@@ -29,6 +29,29 @@ const tmMine=(r,L)=>L.filter(l=>!l.used&&(l.key===r.id||(!l.key&&!l.fast&&(tmN(l
 // 방향별로 나눌지: 기준이 "경 … / 위 …", 저장 결과가 "경 x / 위 y", 또는 PDF에 경사·위사가 따로 있을 때
 function tmDirs(r,stored,mine){const sp=qsParts(r.std),pv=tmPV(stored),pd=[...new Set(mine.map(l=>l.dir).filter(Boolean))];
  if(sp)return Object.keys(sp);if(pv&&Object.keys(pv).length>1)return Object.keys(pv);if(pd.length>1)return pd;return null}
+// 세부 줄로 나눌 종류: 'meas' 여러 번 측정(1~N회·평균, 제시상태(1)…) · 'sub' 세부 항목(세탁견뢰도 변퇴색·오염 …) · '' 나누지 않음
+const tmAvg=s=>/^평균/.test(tmN(s));
+const tmMeas=s=>{const n=tmN(s);return tmAvg(n)||/^\(?\d+\)?(회|회차|번째)?$/.test(n)||/^(제시상태|원상태|초기)\(?\d+\)?$/.test(n)};
+function tmSplitKind(mine){if(mine.length<2||mine.some(l=>l.dir))return '';
+ const ss=mine.map(l=>tmN(l.sub));if(ss.some(x=>!x||x==='-'||/^\([a-z]\)$/.test(x)))return '';
+ if(new Set(ss).size<2)return '';
+ if(ss.every(tmMeas))return ss.some(tmAvg)||ss.filter(x=>/\d/.test(x)).length>=2?'meas':'';
+ if(ss.some(tmMeas))return '';
+ return 'sub'}
+const tmSK=(r,l)=>r.id+'@s:'+tmN(l.sub);
+// 기준이 "변퇴색 4급 이상, 오염 3급 이상" · "평균 100 이상, 개개값 90 이상"처럼 세부별로 나뉜 경우 그 세부 줄의 기준
+function tmSubStdOf(std,sub,kind){std=String(std||'').trim();
+ const P=std.split(/\s*(?:[,，](?!\d{3}(?!\d))|[;·]|\/)\s*/).filter(Boolean);if(P.length<2)return std;
+ const n=tmN(sub).replace(/[()]/g,''),strip=(p,re)=>p.replace(re,'').trim()||p;
+ if(kind==='meas'){const avg=P.find(p=>/평균/.test(p)),ind=P.find(p=>/개개|개별|각각|최저|최소/.test(p));
+  if(tmAvg(n))return avg?strip(avg,/^.*?평균값?\s*[:：]?\s*/):std;
+  if(!avg&&!ind&&P.some(p=>/[가-힣]/.test(p)))return std;
+  return ind?strip(ind,/^.*?(개개값?|개별값?|각각|최저|최소)\s*[:：]?\s*/):std}
+ const hit=P.find(p=>{const m=tmN(p).match(/^(변퇴색|변퇴|오염도?)/);if(!m)return false;
+  if(/^변퇴/.test(m[1]))return /^변퇴/.test(n);
+  const rest=tmN(p).replace(/^오염도?/,'').replace(/\d.*$/,'');return /^오염/.test(n)&&(!rest||n.includes(rest))});
+ if(hit)return strip(hit,/^\s*(변퇴색|변퇴|오염도?)\s*(\([^)]*\)\s*)?([가-힣]+\s+)?(?=[\d±])/);
+ const h2=P.find(p=>n&&tmN(p).startsWith(n));return h2?h2.replace(/^\s*\S+\s*/,'').trim()||std:std}
 function tmRows(t){const q=t.qs&&t.qs.id&&qsGet(t.qs.id),f=q&&(q.fabrics.find(x=>x.id===t.qs.fab)||q.fabrics[0]),Q=t.qs||{},res=Q.res||{},jd=Q.jd||{},rm=Q.rm||{};
  const {C,L}=tmPdf(t),out=[],linked=!!q;
  if(f)f.rows.forEach(r=>{
@@ -44,8 +67,17 @@ function tmRows(t){const q=t.qs&&t.qs.id&&qsGet(t.qs.id),f=q&&(q.fabrics.find(x=
     out.push({item:r.item,div:[r.div&&r.div!=='-'&&!tmDir(r.div)?r.div:'',TM_DIR[p]||p].filter(Boolean).join(' · '),pdf:tmPdfRes(ls),std,unit:r.unit,val:v,k:r.id,p,edit:1,jk,manual:jk in jd,marks:tmMarks(ls),j,memo:jk,memoV:rm[jk]||'',method:r.method})});
    mine.filter(l=>!l.dir).forEach(l=>{l.used=0});
    return}
-  if(!S.length||res[r.id]||r.id in jd){const j=trJ(t,r);
-   out.push({item:r.item,div:tmDivLbl(r.div),pdf:tmPdfRes(mine),std:r.std,unit:r.unit,val:res[r.id]||'',k:r.id,edit:1,jk:r.id,manual:r.id in jd,marks:tmMarks(mine),j,memo:r.id,memoV:rm[r.id]||'',method:r.method})}
+  const kind=!S.length?tmSplitKind(mine):'';
+  if(kind){const seen={};
+   mine.forEach(l=>{const sk=tmSK(r,l);seen[sk]=(seen[sk]||0)+1;const k=seen[sk]>1?sk+'#'+seen[sk]:sk,std=tmSubStdOf(r.std,l.sub,kind);
+    const v=res[k]||(l.res&&!/^[-–—]$/.test(String(l.res).trim())?l.res:'');
+    const j=k in jd?jd[k]:tmJ1(std,v);
+    out.push({item:r.item,div:[r.div&&r.div!=='-'?r.div:'',String(l.sub||'').trim()].filter(Boolean).join(' · '),pdf:l.res,std,unit:r.unit,val:v,k,edit:1,jk:k,manual:k in jd,marks:tmMarks([l]),j,memo:k,memoV:rm[k]||'',method:r.method,sp:1})});
+   return}
+  if(!S.length||res[r.id]||r.id in jd){let v=res[r.id]||'',j=trJ(t,r);
+   // 방향 없는 항목: 저장된 결과가 없으면(품질 기준 수정·재연결로 행 id가 바뀐 경우 등) PDF 결과를 보여 주고 그 값으로 판정
+   if(!v&&!(r.id in jd)&&mine.length){const pv=tmPdfRes(mine);if(pv){v=pv;j=qsJudge(r.std,v)}}
+   out.push({item:r.item,div:tmDivLbl(r.div),pdf:tmPdfRes(mine),std:r.std,unit:r.unit,val:v,k:r.id,edit:1,jk:r.id,manual:r.id in jd,marks:tmMarks(mine),j,memo:r.id,memoV:rm[r.id]||'',method:r.method})}
   S.forEach(x=>{const sj=trJS(t,r,x),ss=trSubStd(r,x),d=tmDir(x.part)||tmDir(x.label),ls=d?mine.filter(l=>l.dir===d):[];
    out.push({item:r.item,div:d?TM_DIR[d]:x.label,pdf:tmPdfRes(ls),std:ss,unit:r.unit,val:res[x.k]||'',k:x.k,edit:1,jk:x.k,manual:x.k in jd,marks:tmMarks(ls),j:sj,memo:x.k,memoV:rm[x.k]||'',method:'',sub:1})})});
  // 염색견뢰도(무늬 탭)에 연결된 PDF 줄 — 기준 기입 칸을 위해 표시
@@ -60,7 +92,7 @@ function tmRows(t){const q=t.qs&&t.qs.id&&qsGet(t.qs.id),f=q&&(q.fabrics.find(x=
  out.forEach(r=>{const T=t.trp||{},nk=r.pdfOnly?r.pk:'r:'+r.k+(r.p?'@'+r.p:'');r.nk=nk;r.dk=r.pdfOnly?r.pk:'r:'+r.k+(r.p?'@'+r.p:'');
   const ni=(T.nm||{})[nk]??(r.p?(T.nm||{})['r:'+r.k]:undefined);if(ni)r.item=ni;const dv=(T.dv||{})[r.dk];if(dv!=null)r.div=dv;
   if(r.pdfOnly){r.jid='X|'+r.pk;return}const why=[];
-  const ls=L.filter(l=>r.k&&(l.key===r.k)&&(!r.p||l.dir===r.p));
+  const ls=r.sp?L.filter(l=>r.marks.some(m=>m.mk===l.mk)&&tmN(l.res)===tmN(r.pdf)):L.filter(l=>r.k&&(l.key===r.k)&&(!r.p||l.dir===r.p));
   if(ls.some(l=>l.ali))why.push('이름이 달라 비슷한 항목으로 연결');
   const vals=[...new Set(ls.filter(l=>!/^평균/.test(tmN(l.sub))).map(l=>tmN(l.res)).filter(v=>v&&!/^[-–—]$/.test(v)))];
   if(vals.length>1&&!r.p)why.push('결과 값이 여러 개');
