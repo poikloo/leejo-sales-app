@@ -75,7 +75,7 @@ function render(){const md=_md&&Date.now()-_md.t<1000?_md.el:null,ae=document.ac
  _render();if(window.lrAfter)lrAfter();
  if(k&&old&&!old.isConnected){const n=fieldFind(k);if(n&&!n.disabled&&n.offsetParent!==null){const f=()=>{if(n.isConnected&&document.activeElement!==n){n.focus({preventScroll:true});if(n.setSelectionRange&&/^(text|search|tel|)$/.test(n.type||''))try{n.setSelectionRange(n.value.length,n.value.length)}catch(e){}}};f();setTimeout(f,0);if(md)_md={el:n,t:Date.now()}}}}
 function _render(){
- if(page==='dash'){renderDash();slDashW()}
+ if(page==='dash'){if(typeof renderKpiDash==='function')renderKpiDash();else{renderDash();slDashW()}}
  if(page==='sales')renderSales();
  if(page==='price')renderPrice();
  if(page==='stock')renderStock();
