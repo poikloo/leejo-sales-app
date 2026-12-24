@@ -423,7 +423,7 @@ function renderKpiDash(){
   billRows.push('<tr class="r" onclick="kpiGoBill(\''+kpiAttr(w.key)+'\')"><td><span class="kpi-pill warn">경고</span></td><td><b>'+esc(w.client)+'</b></td><td title="'+esc(w.text)+'">'+esc(w.ym)+' · '+esc(w.text)+'</td><td class="r">'+(w.total?kpiShortWon(w.total):'-')+'</td></tr>');
  });
  const p4='<div class="card kpi-panel"><div class="kpi-ph"><h2>청구 · 미수금 요약</h2><span class="kpi-tag '+(unpaidC.length||warnsC.length?'bad':'')+'">미수 '+unpaidC.length+' · 경고 '+warnsC.length+'</span></div>'
-  +'<div class="kpi-tw"><table class="kpi-t" data-rz="kpi_bill"><colgroup><col style="width:48px"><col style="width:132px"><col><col style="width:104px"></colgroup><thead><tr><th>구분</th><th>거래처</th><th>내역</th><th class="r">금액</th></tr></thead><tbody>'+(billRows.length?billRows.join(''):'<tr><td colspan="4" class="kpi-empty">미수·경고 내역 없음</td></tr>')+'</tbody></table></div></div>';
+  +'<div class="kpi-tw"><table class="kpi-t" data-rz="kpi_bill"><colgroup><col style="width:56px"><col style="width:132px"><col><col style="width:104px"></colgroup><thead><tr><th>구분</th><th>거래처</th><th>내역</th><th class="r">금액</th></tr></thead><tbody>'+(billRows.length?billRows.join(''):'<tr><td colspan="4" class="kpi-empty">미수·경고 내역 없음</td></tr>')+'</tbody></table></div></div>';
 
  wrap.innerHTML=barHtml+cardsHtml+'<div class="kpi-grid">'+p1+p2+p3+p4+'</div>';
  if(typeof crInit==='function')crInit();
