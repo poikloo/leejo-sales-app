@@ -1,6 +1,8 @@
 // 운영 KPI·병목 대시보드 + 포트폴리오용 데모 모드 (읽기 전용, data.json 변경 없음)
 let kpiTab='kpi',kpiRange='year',kpiClient='',kpiDemo=false;
-let kpiWarnCache={ver:-1,list:[]};
+let kpiWarnCache={ver:-1,list:[]},kpiM=null;
+const kpiChg=v=>v==null||!isFinite(v)?'—':(v>=0?'+':'')+v.toFixed(1)+'%';
+const kpiDl=dd=>dd==null?'-':dd===0?'D-day':dd>0?'D-'+dd:'D+'+(-dd);
 const KPI_RANGES=[['month','이번 달'],['3m','최근 3개월'],['year','올해'],['all','전체']];
 
 function kpiDays(a,b){
@@ -346,6 +348,14 @@ function renderKpiDash(){
   lMap.set(lab,g);
  });
  const labRows=[...lMap.values()].sort((a,b)=>b.n-a.n);
+ kpiM={demo:kpiDemo,td,rangeLabel:(KPI_RANGES.find(x=>x[0]===kpiRange)||['',''])[1],client:kpiClient||'전체 거래처',cmpLabel,
+  revCur,revChg,revN:slCur.length,onTimeRate,onTime,onTimeDen,avgLead,trRate,trOk,trDen,trNg,trAvgDay,
+  unpaidTot,riskN:riskOrd.length,lateCnt,soonCnt,warnN:warnsC.length,topClients,revTop:revCur,
+  riskOrd:riskOrd.map(o=>{const st=kpiOrderStage(o),dd=kpiDays(td,o.due.slice(0,10));return {no:o.no||'',client:o.client||'',item:o.item||'',stage:st?st.name:'-',vendor:st?st.vendor:'-',dd,due:o.due.slice(0,10)}}),
+  venRows:venRows.map(v=>({...v})),failTop:failTop.map(x=>[x[0],x[1]]),failSum,
+  labRows:labRows.map(g=>{const den=g.ok+g.ng;return {lab:g.lab,n:g.n,rate:den?g.ok/den*100:null,ng:g.ng,avg:g.dn?g.ds/g.dn:null}}),
+  unpaid:unpaidC.map(r=>({client:r.client||'',item:r.item||r.ym||'-',days:r.days!=null?r.days:null,bal:+r.bal||0,date:r.date||''})),
+  warns:warnsC.map(w=>({client:w.client||'',ym:w.ym||'',text:w.text||'',total:+w.total||0}))};
 
  // ===== HTML 조립 =====
  const revSub=kpiRange==='all'
@@ -365,6 +375,7 @@ function renderKpiDash(){
   +'<span class="kpi-sp"></span>'
   +'<label class="kpi-toggle'+(kpiDemo?' on':'')+'"><input type="checkbox" '+(kpiDemo?'checked':'')+' onchange="kpiToggleDemo(this.checked)"><span class="kpi-sw"></span><span>예시 데이터 보기</span></label>'
   +(kpiDemo?'':'<button type="button" class="kpi-alt" onclick="kpiSetTab(\'legacy\')">출고 현황판</button>')
+  +'<button type="button" class="kpi-alt" onclick="kpiWkOpen()">주간 요약</button>'
   +'</div>';
 
  const cardsHtml='<div class="kpi-cards">'
@@ -428,3 +439,84 @@ function renderKpiDash(){
  wrap.innerHTML=barHtml+cardsHtml+'<div class="kpi-grid">'+p1+p2+p3+p4+'</div>';
  if(typeof crInit==='function')crInit();
 }
+
+// ===== 부서별 주간 요약 (복사 / PDF 저장) — 현재 기간·거래처·데모 모드 기준 =====
+let kpiWkPreset='all';
+const KPI_WK=[['all','전체 요약','전체'],['fin','경리 공유용','경리'],['prod','생산·품질 공유용','생산품질']];
+const kpiWkName=p=>(KPI_WK.find(x=>x[0]===p)||KPI_WK[0])[1];
+const kpiWkHead=(m,p)=>(m.demo?'(예시) ':'')+'주간 요약 · '+kpiWkName(p);
+function kpiWkMeta(m){return '기간: '+m.rangeLabel+' · 거래처: '+m.client+' · 기준일: '+m.td+(m.demo?' · 예시 데이터':'');}
+function kpiWkKpis(m){return [
+ ['매출액',kpiWon(m.revCur),(m.cmpLabel?m.cmpLabel+' ':'')+(m.cmpLabel?kpiChg(m.revChg):'총 '+kpiNum(m.revN)+'건')],
+ ['납기 준수율',kpiPctStr(m.onTimeRate),(m.onTimeDen?m.onTime+'/'+m.onTimeDen+'건 · ':'')+'평균 리드타임 '+(m.avgLead!=null?m.avgLead.toFixed(1)+'일':'—')],
+ ['시험성적 합격률',kpiPctStr(m.trRate),(m.trDen?m.trOk+'/'+m.trDen+'건 · ':'')+'평균 소요 '+(m.trAvgDay!=null?m.trAvgDay.toFixed(1)+'일':'—')],
+ ['리스크 현황 · 미수 잔액',kpiWon(m.unpaidTot),'지연·임박 '+m.riskN+'건 · 청구 경고 '+m.warnN+'건']];}
+// 섹션: {t:제목,h:[머리글],r:[[셀...]],al:[정렬],tot:[합계행]|null,empty:문구}
+function kpiWkSecs(p,m){
+ const S=[],risk={t:'납기 지연 · 임박(D-7) 오더',h:['오더번호','거래처','품목','공정','납기'],al:['','','','','c'],
+  r:m.riskOrd.map(o=>[o.no,o.client,o.item,o.stage,kpiDl(o.dd)]),empty:'없음'};
+ const ven={t:'공정 · 외주업체별 체류 현황',h:['외주업체','공정','건수','잔량'],al:['','','r','r'],
+  r:m.venRows.map(v=>[v.vendor,v.proc,v.cnt+'건',kpiNum(v.left)+' '+v.unit]),empty:'없음'};
+ const fail={t:'시험성적 불합격 다발 항목 Top 5',h:['항목','건수','비중'],al:['','r','r'],
+  r:m.failTop.map(([k,v])=>[k,v+'건',m.failSum?(v/m.failSum*100).toFixed(0)+'%':'-']),empty:'없음'};
+ const lab={t:'시험기관별 평균 소요기간',h:['시험기관','건수','합격률','평균 소요'],al:['','r','r','r'],
+  r:m.labRows.map(g=>[g.lab,g.n+'건',g.rate!=null?g.rate.toFixed(1)+'%':'—',g.avg!=null?g.avg.toFixed(1)+'일':'—']),empty:'없음'};
+ const unp={t:'미수 잔액',h:['거래처','내역','경과일','미수 잔액'],al:['','','r','r'],
+  r:m.unpaid.map(r=>[r.client,r.item,r.days!=null?r.days+'일':'-',kpiWon(r.bal)]),empty:'없음',
+  tot:m.unpaid.length?['합계',m.unpaid.length+'건','',kpiWon(m.unpaidTot)]:null};
+ const wrn={t:'청구 경고',h:['거래처','청구월','경고 내용'],al:['','c',''],
+  r:m.warns.map(w=>[w.client,w.ym,w.text]),empty:'없음',tot:m.warns.length?['합계',m.warns.length+'건','']:null};
+ if(p==='fin'){S.push(unp,wrn);}
+ else if(p==='prod'){S.push(risk,ven,fail,lab);}
+ else{
+  S.push({...risk,r:risk.r.slice(0,10)},{t:'품질 이슈 · 불합격 다발 항목 Top 5',h:fail.h,al:fail.al,r:fail.r,empty:'없음'},
+   {...unp,r:unp.r.slice(0,10)},{...wrn,r:wrn.r.slice(0,10)});}
+ return S;
+}
+function kpiWkText(p,m){
+ const L=[kpiWkHead(m,p),kpiWkMeta(m),''];
+ if(p==='all'){L.push('■ 핵심 지표');kpiWkKpis(m).forEach(([a,b,c])=>L.push('- '+a+': '+b+' ('+c+')'));L.push('');}
+ kpiWkSecs(p,m).forEach(s=>{
+  L.push('■ '+s.t+(s.r.length?' ('+s.r.length+'건)':''));
+  if(!s.r.length)L.push('- '+s.empty);
+  s.r.forEach(r=>L.push('- '+r.filter(v=>v!==''&&v!=null).join(' | ')));
+  if(s.tot)L.push('- '+s.tot.filter(v=>v!=='').join(' | '));
+  L.push('');
+ });
+ return L.join('\n').trim()+'\n';
+}
+function kpiWkBody(p,m){
+ const tb=s=>'<h3>'+esc(s.t)+'</h3><table><thead><tr>'+s.h.map((h,i)=>'<th'+(s.al[i]==='r'?' class="r"':'')+'>'+esc(h)+'</th>').join('')+'</tr></thead><tbody>'
+  +(s.r.length?s.r.map(r=>'<tr>'+r.map((v,i)=>'<td class="'+(s.al[i]||'')+'">'+esc(v)+'</td>').join('')+'</tr>').join(''):'<tr><td colspan="'+s.h.length+'" class="c">'+esc(s.empty)+'</td></tr>')
+  +(s.tot?'<tr class="t">'+s.tot.map((v,i)=>'<td class="'+(s.al[i]||'')+'">'+esc(v)+'</td>').join('')+'</tr>':'')+'</tbody></table>';
+ let h='';
+ if(p==='all')h+='<div class="wk-k">'+kpiWkKpis(m).map(([a,b,c])=>'<div><span>'+esc(a)+'</span><b>'+esc(b)+'</b><small>'+esc(c)+'</small></div>').join('')+'</div>';
+ return h+kpiWkSecs(p,m).map(tb).join('');
+}
+function kpiWkPreview(){
+ const m=kpiM;if(!m)return;
+ const tabs=KPI_WK.map(([k,l])=>'<button type="button" class="'+(kpiWkPreset===k?'on':'')+'" onclick="kpiWkSet(\''+k+'\')">'+l+'</button>').join('');
+ $('kw_body').innerHTML='<div class="kpi-seg kw-tabs">'+tabs+'</div>'
+  +'<div class="kw-doc"><div class="kw-hd"><b>'+esc(kpiWkHead(m,kpiWkPreset))+'</b><span>'+esc(kpiWkMeta(m))+'</span></div>'+kpiWkBody(kpiWkPreset,m)+'</div>';
+}
+function kpiWkOpen(){if(!kpiM)return;let d=$('kw_dlg');if(!d){d=document.createElement('dialog');d.id='kw_dlg';
+  d.innerHTML='<div class="dh">주간 요약</div><div class="db" id="kw_body"></div><div class="df kw-df"><button type="button" class="p" onclick="kpiWkCopy()">요약 복사</button><button type="button" onclick="kpiWkPdf()">PDF 저장</button><span style="flex:1"></span><button type="button" onclick="$(\'kw_dlg\').close()">닫기</button></div>';
+  document.body.appendChild(d);}
+ kpiWkPreset='all';kpiWkPreview();d.showModal();}
+function kpiWkSet(p){kpiWkPreset=KPI_WK.some(x=>x[0]===p)?p:'all';kpiWkPreview();}
+async function kpiWkCopy(){const m=kpiM;if(!m)return;const t=kpiWkText(kpiWkPreset,m);
+ try{if(A.copyText)await A.copyText(t);else await navigator.clipboard.writeText(t);toast('요약을 복사했어요');}catch(e){toast('복사하지 못했어요');}}
+const KPI_WK_CSS='@page{size:A4 portrait;margin:14mm 12mm}*{box-sizing:border-box}body{font-family:"맑은 고딕","Malgun Gothic","Noto Sans CJK KR",sans-serif;font-size:10.5px;color:#1f2937;margin:0}'
+ +'.hd{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:2.5px solid #1d4e89;padding-bottom:7px;margin-bottom:4px}.hd h1{margin:0;font-size:20px;color:#1d4e89}.hd .dt{font-size:10px;color:#374151}'
+ +'.meta{font-size:10.5px;color:#374151;margin:6px 0 10px}'
+ +'.wk-k{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin:4px 0 6px}.wk-k>div{border:1px solid #d6dee9;border-top:3px solid #2271b1;border-radius:6px;padding:6px 8px;display:flex;flex-direction:column;gap:2px}'
+ +'.wk-k span{font-size:9.5px;color:#374151;font-weight:600}.wk-k b{font-size:14px;color:#111827}.wk-k small{font-size:9px;color:#374151}'
+ +'h3{font-size:12px;margin:13px 0 5px;color:#1d4e89;page-break-after:avoid;break-after:avoid}'
+ +'table{width:100%;border-collapse:collapse;table-layout:fixed}thead{display:table-header-group}tr{page-break-inside:avoid;break-inside:avoid}'
+ +'th,td{border:1px solid #cfd6df;padding:4px 6px;vertical-align:middle;word-break:break-all;overflow-wrap:anywhere}th{background:#eef3fa;font-weight:700;text-align:center;color:#1d4e89}'
+ +'td.r{text-align:right;font-variant-numeric:tabular-nums}td.c,th.r{text-align:center}tr.t td{background:#f6f7f7;font-weight:700}';
+function kpiWkHtml(p,m){return '<!doctype html><html><head><meta charset="utf-8"><title>'+esc(kpiWkHead(m,p))+'</title><style>'+KPI_WK_CSS+'</style></head><body>'
+ +'<div class="hd"><h1>'+esc(kpiWkHead(m,p))+'</h1><span class="dt">LEEJO 영업관리</span></div><div class="meta">'+esc(kpiWkMeta(m))+'</div>'+kpiWkBody(p,m)+'</body></html>';}
+function kpiWkFile(p,m){const k=(KPI_WK.find(x=>x[0]===p)||KPI_WK[0])[2];return '주간요약_'+k+'_'+m.td.replace(/-/g,'')+(m.demo?'_예시':'')+'.pdf';}
+async function kpiWkPdf(){const m=kpiM;if(!m)return;if(!A.htmlPDF)return uiAlert('데스크톱 앱에서만 사용할 수 있습니다.');
+ try{const p=await A.htmlPDF(kpiWkHtml(kpiWkPreset,m),kpiWkFile(kpiWkPreset,m));if(p)toast('PDF 저장: '+p);}catch(e){uiAlert('PDF 저장 실패: '+(e.message||e));}}
