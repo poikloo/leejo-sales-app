@@ -198,10 +198,12 @@ function dm6Bars(){
  const _save=save;save=function(){return dm6RealDo(()=>_save.apply(this,arguments));};
  const _payload=payload;payload=function(){return dm6RealDo(()=>_payload.apply(this,arguments));};
  const _load=load;load=function(){return dm6RealDo(()=>_load.apply(this,arguments));};
+ if(typeof snapBuild==='function'){const _sb=snapBuild;snapBuild=function(){return dm6RealDo(()=>_sb.apply(this,arguments));};}
  kpiGoOrder=function(id){if(kpiDemo){go('prod');if(id&&orders.some(o=>o.id===id))openDetail(id);return;}if(!id)return;go('prod');if(typeof openDetail==='function')openDetail(id);};
  kpiGoBill=function(key){if(kpiDemo){go('sales');slSetTab('bill');return;}if(!key)return;if(typeof blOpen==='function')blOpen(key);};
  kpiGoUnpaid=function(){go('sales');if(typeof slSetTab==='function')slSetTab('unpaid');};
  const allow=el=>{
+  if(el.closest('.dsh'))return false;
   if(el.closest('.dm-bar,.kpi-toggle,.tabs .tab,[data-back]'))return true;
   if(el.closest('thead th'))return true;
   const inp=el.closest('input,select');
@@ -219,5 +221,7 @@ function dm6Bars(){
   if(e.type==='mousedown'&&t.closest('.filters input,.filters select'))return;
   if(allow(t))return;
   e.preventDefault();e.stopImmediatePropagation();if(e.type==='click'||e.type==='change'||e.type==='dblclick')toast('예시 데이터에서는 저장하지 않아요');};
- ['click','input','change','blur','dblclick','paste','drop','mousedown'].forEach(t=>document.addEventListener(t,guard,true));
+ ['click','input','change','blur','dblclick','paste','drop','mousedown','pointerdown'].forEach(t=>document.addEventListener(t,guard,true));
+ // 데모 중 세 화면에서는 Ctrl+Z/Y(실행 취소·다시 실행)가 실제 데이터를 바꾸지 않게 막음
+ window.addEventListener('keydown',e=>{if(!dm6Sw||!(e.ctrlKey||e.metaKey)||e.altKey)return;const k=String(e.key||'').toLowerCase();if(k==='z'||k==='y'){e.preventDefault();e.stopImmediatePropagation();}},true);
 })();
