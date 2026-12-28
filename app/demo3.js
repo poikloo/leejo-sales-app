@@ -133,7 +133,7 @@ function demoCoverApply(){const on=demoCovered();document.body.classList.toggle(
  HTMLDialogElement.prototype.showModal=function(){if(demoCovered())return;return _sm.apply(this,arguments);};
  const _sh=HTMLDialogElement.prototype.show;
  HTMLDialogElement.prototype.show=function(){if(demoCovered())return;return _sh.apply(this,arguments);};
- if(typeof toast==='function'){const _t=toast;toast=function(m){if(demoOn()){if(demoCovered())return;const s=String(m??'');if(s.startsWith('PDF 저장: '))m='예시 PDF를 저장했어요';else if(!s.includes('예시')&&s!=='요약을 복사했어요'&&s!=='복사하지 못했어요')return;}return _t.call(this,m);};}
+ if(typeof toast==='function'){const _t=toast;toast=function(m){if(demoOn()&&(demoCovered()||!String(m??'').includes('예시')))return;return _t.apply(this,arguments);};}
  const _r=render;render=function(){const r=_r.apply(this,arguments);demoCoverApply();return r;};
  const _g=go;go=function(){const r=_g.apply(this,arguments);demoCoverApply();return r;};
  const _k=kpiToggleDemo;kpiToggleDemo=function(){const r=_k.apply(this,arguments);demoCoverApply();return r;};
