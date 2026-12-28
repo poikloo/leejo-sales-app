@@ -113,3 +113,111 @@ function dmTrTabs(){document.querySelectorAll('#p_testrpt .tabs .tab').forEach(b
   e.preventDefault();e.stopImmediatePropagation();if(e.type==='click'||e.type==='change'||e.type==='blur')toast('예시 데이터에서는 저장하지 않아요');};
  ['click','input','change','blur','dblclick','mousedown'].forEach(t=>document.addEventListener(t,guard,true));
 })();
+
+
+// ===== 예시 데이터 보기(데모) — 생산 관리 · 매출 / 청구서 · 거래명세서 (메모리에서만, 저장 없음) =====
+const DM6_PAGES=['prod','sales','stmt'];
+const dm6Want=()=>demoOn()&&DM6_PAGES.includes(page);
+let dm6Sw=false,dm6Real=null,dm6Demo=null,dm6View=null;
+const DM6_G=['orders','stmts','custs','sups','supDef','sales','slNoAuto','bills','billInfo','receivables','contacts','bizRegs','shipFiles','wfFiles','xl','prices'];
+const DM6_A={
+ orders:[()=>orders,v=>{orders=v}],stmts:[()=>stmts,v=>{stmts=v}],custs:[()=>custs,v=>{custs=v}],sups:[()=>sups,v=>{sups=v}],supDef:[()=>supDef,v=>{supDef=v}],
+ sales:[()=>sales,v=>{sales=v}],slNoAuto:[()=>slNoAuto,v=>{slNoAuto=v}],bills:[()=>bills,v=>{bills=v}],billInfo:[()=>billInfo,v=>{billInfo=v}],receivables:[()=>receivables,v=>{receivables=v}],
+ contacts:[()=>contacts,v=>{contacts=v}],bizRegs:[()=>bizRegs,v=>{bizRegs=v}],shipFiles:[()=>shipFiles,v=>{shipFiles=v}],wfFiles:[()=>wfFiles,v=>{wfFiles=v}],xl:[()=>xl,v=>{xl=v}],prices:[()=>prices,v=>{prices=v}]};
+function dm6Get(){const o={};DM6_G.forEach(k=>{o[k]=DM6_A[k][0]()});return o;}
+function dm6Set(o){DM6_G.forEach(k=>{if(k in o)DM6_A[k][1](o[k])});}
+function dm6Build(){const d=k=>kpiShiftDate(new Date(),k),ym=k=>d(k).slice(0,7);
+ const C=['(예시) 한빛섬유','(예시) 다온어패럴','(예시) 서진물산','(예시) 청솔아웃도어','(예시) 미래워크웨어','(예시) 새롬텍스'];
+ const V=['(예시) 푸른염색','(예시) 동서코팅','(예시) 대한방수','(예시) 중앙직물'];
+ const IT=['방수 나일론 210D','립스톱 3L 쉘','난연 아라미드 평직','고밀도 폴리에스터','통기성 메쉬 안감','우레탄 코팅 원단'];
+ const P=(id,name,vendor,ships,shrink)=>({id,name,vendor,shrink:shrink??null,ships:(ships||[]).map((s,i)=>({id:id+'s'+i,date:d(s[0]),qty:s[1],memo:s[2]||''}))});
+ const O=(id,no,ci,ii,lines,od,due,procs,dlv,delivered)=>({id,no,client:C[ci],item:IT[ii],lines:lines.map(([color,qty])=>({color,qty,unit:'YD'})),date:d(od),due:d(due),delivered:!!delivered,procs,dlv:(dlv||[]).map((s,i)=>({id:id+'d'+i,date:d(s[0]),qty:s[1],memo:''}))});
+ const orders=normalizeOrders([
+  O('do1','EX-2612-01',0,0,[['네이비',2000],['블랙',1200]],-24,-4,[P('do1p1','생지',V[3],[[-22,3300]]),P('do1p2','염색',V[0],[[-16,3250]]),P('do1p3','코팅',V[1],[[-34,500],[-9,1400],[-3,1800]])],[[-33,500],[-8,1400],[-2,1800]]),
+  O('do2','EX-2612-04',1,1,[['카키',1600],['블랙',800]],-21,-2,[P('do2p1','생지',V[3],[[-19,2450]]),P('do2p2','방수',V[2],[[-5,900]])],[]),
+  O('do3','EX-2612-07',2,2,[['올리브',1800]],-15,2,[P('do3p1','생지',V[3],[[-13,1850]]),P('do3p2','염색',V[0],[[-4,600]]),P('do3p3','코팅',V[1],[])],[]),
+  O('do4','EX-2612-09',3,3,[['그레이',2800]],-12,5,[P('do4p1','생지',V[3],[[-10,2800]]),P('do4p2','염색',V[0],[[-6,2760]]),P('do4p3','코팅',V[1],[[-1,1100]])],[]),
+  O('do5','EX-2612-11',4,4,[['화이트',1500]],-8,14,[P('do5p1','생지',V[3],[[-6,1500]]),P('do5p2','염색',V[0],[])],[]),
+  O('do6','EX-2612-13',5,5,[['베이지',2100]],-5,19,[P('do6p1','생지',V[3],[[-2,900]])],[]),
+  O('do7','EX-2612-15',1,1,[['블랙',1200],['카키',800]],-3,21,[P('do7p1','생지',V[3],[])],[]),
+  O('do10','EX-2612-17',4,4,[['화이트',1000]],-14,3,[P('do10p1','생지',V[3],[[-12,1000]]),P('do10p2','염색',V[0],[[-2,980]])],[[-2,980]]),
+  O('do8','EX-2611-22',0,0,[['네이비',2600]],-48,-20,[P('do8p1','생지',V[3],[[-46,2650]]),P('do8p2','염색',V[0],[[-38,2600]]),P('do8p3','코팅',V[1],[[-30,2600]])],[[-28,2600]],true),
+  O('do9','EX-2611-25',2,3,[['차콜',1900]],-45,-18,[P('do9p1','생지',V[3],[[-43,1950]]),P('do9p2','염색',V[0],[[-33,1900]])],[[-26,1900]],true)]);
+ const sup={id:'dm6sup',reg:'000-00-00001',name:'(예시) 이조데모',ceo:'홍길동',addr:'(예시) 공급자 주소',biz:'제조',type:'섬유',contacts:'(예시) 연락처',notice:DEF_NOTICE};
+ const custs=[C[0],C[1],C[2],C[3]].map((n,i)=>normCust({id:'dm6c'+i,example:true,reg:'000-00-0000'+(i+2),name:n,ceo:'홍길동',addr:'(예시) 거래처 주소 '+(i+1),biz:'제조',type:'섬유',dest:'(예시) 납품 창고',contact:'(예시) 담당자',memo:''}));
+ const rolls=(n,b)=>Array.from({length:n},(_,i)=>b+(i%5)-2);
+ const lot=(lotNo,color,n,b)=>normLot({lotNo,color,rolls:rolls(n,b)});
+ const S=(id,no,oid,ci,date,lots,price)=>({id,example:true,no,date:d(date),orderId:oid,orderNo:orders.find(o=>o.id===oid).no,item:orders.find(o=>o.id===oid).item,spec:'',customerId:custs[ci].id,cust:party(custs[ci]),dest:custs[ci].dest,contact:custs[ci].contact,price,note:'',lots,supplierId:sup.id,sup:normSup(sup),linkShip:false,shipId:''});
+ const stmts=[
+  S('dm6s1',3,'do1',0,-2,[lot('L-2612-01','네이비',12,150),lot('L-2612-02','블랙',8,150)],4200),
+  S('dm6s2',2,'do8',0,-28,[lot('L-2611-07','네이비',20,130)],4000),
+  S('dm6s3',1,'do9',2,-26,[lot('L-2611-09','차콜',16,118)],3800)].map(normStmt);
+ const SL=(id,date,ci,ono,ii,color,q,p)=>({id,date:d(date),client:C[ci],orderNo:ono,item:IT[ii],color,qty:q,unitPrice:p,supply:q*p,total:Math.round(q*p*1.1)});
+ const sales=[
+  SL('dm6l1',-2,0,'EX-2612-01',0,'네이비',1800,4200),
+  SL('dm6l2',-2,0,'EX-2612-01',0,'블랙',1900,4200),
+  SL('dm6l3',-4,1,'EX-2612-04',1,'카키',900,0),
+  SL('dm6l4',-1,3,'EX-2612-09',3,'그레이',1100,3600),
+  SL('dm6l5',-28,0,'EX-2611-22',0,'네이비',2600,4000),
+  SL('dm6l6',-26,2,'EX-2611-25',3,'차콜',1900,3800),
+  SL('dm6l7',-40,4,'EX-2612-17',4,'화이트',700,3100),
+  SL('dm6l8',-55,5,'',5,'베이지',1200,5200),
+  SL('dm6l9',-60,1,'',1,'블랙',1500,4500)].map(slNorm);
+ const bills={};
+ const prev=ym(-30),pk=prev+'|'+C[0];
+ bills[pk]=blNormBill({id:pk,ym:prev,client:C[0],locked:true,lockedAt:d(-25),issue:d(-25),pays:[{id:'dm6pay1',date:d(-10),amount:5000000}],
+  frozen:{lines:[{id:'dm6fl1',src:'auto',ref:'do8',orderNo:'EX-2611-22',item:IT[0],spec:'네이비',qty:2600,price:4000,vat:'ex',date:d(-28)}],ships:[]}});
+ const receivables=[ubNormRcv({id:'dm6r1',client:C[3],date:d(-12),item:IT[3]+' 잔금',qty:800,unit:'YD',total:2800000,pays:[]}),
+  ubNormRcv({id:'dm6r2',client:C[1],date:d(-40),item:IT[1],qty:1500,unit:'YD',total:7425000,pays:[{id:'dm6pay2',date:d(-20),amount:7425000}]})];
+ return {orders,stmts,custs,sups:[normSupRec(sup)],supDef:sup.id,sales,slNoAuto:[],bills,billInfo:{name:'(예시) 이조데모',ceo:'홍길동',addr:'(예시) 공급자 주소',bank:'(예시) 은행',holder:'(예시) 이조데모',account:'000-000-000000'},
+  receivables,contacts:[],bizRegs:[],shipFiles:[],wfFiles:[],xl:{},prices:[]};}
+function dm6Enter(){if(dm6Sw)return;dm6Real=dm6Get();if(!dm6Demo)dm6Demo=dm6Build();
+ dm6View={pv,stEd,blSel,blYm};dm6Set(dm6Demo);pv=null;stEd=null;blSel=null;blYm='';dm6Sw=true;dataVer++;}
+function dm6Leave(){if(!dm6Sw)return;dm6Demo=dm6Get();dm6Set(dm6Real);dm6Real=null;dm6Sw=false;
+ pv=dm6View.pv;stEd=dm6View.stEd;blSel=dm6View.blSel;blYm=dm6View.blYm;dm6View=null;dataVer++;
+ if(typeof attClose==='function')try{attClose(false)}catch(e){}}
+function dm6Sync(){if(dm6Want())dm6Enter();else dm6Leave();}
+function dm6RealDo(fn){if(!dm6Sw)return fn();
+ const demo=dm6Get(),v={pv,stEd,blSel,blYm};dm6Set(dm6Real);dm6Sw=false;pv=dm6View.pv;stEd=dm6View.stEd;blSel=dm6View.blSel;blYm=dm6View.blYm;
+ try{return fn();}
+ finally{dm6Real=dm6Get();dm6View={pv,stEd,blSel,blYm};dm6Set(demo);pv=v.pv;stEd=v.stEd;blSel=v.blSel;blYm=v.blYm;dm6Sw=true;}}
+function dm6ToggleHTML(){return (demoOn()?'<span class="kpi-demo-badge">예시 데이터</span>':'')+'<label class="kpi-toggle'+(demoOn()?' on':'')+'"><input type="checkbox" '+(demoOn()?'checked':'')+' onchange="demoToggle(this.checked)"><span class="kpi-sw"></span><span>예시 데이터 보기</span></label>';}
+function dm6Mk(){const s=document.createElement('span');s.className='dm-bar dm6-x';s.innerHTML=dm6ToggleHTML();return s;}
+function dm6Sp(){const x=document.createElement('span');x.className='dm-sp dm6-x';return x;}
+function dm6Bars(){
+ if(page==='prod'){const f=document.querySelector('#pl_wrap .filters');
+  if(f&&$('pl_wrap').style.display!=='none'){f.querySelectorAll('.dm6-x').forEach(e=>e.remove());const b=f.querySelector('#cp_btn');f.insertBefore(dm6Sp(),b);f.insertBefore(dm6Mk(),b);}
+  else{const h=document.querySelector('#pd_wrap .card > div');if(h){h.querySelectorAll('.dm6-x').forEach(e=>e.remove());h.appendChild(dm6Mk());}}}
+ if(page==='stmt'){const t=$('st_tabs');if(t){t.querySelectorAll('.dm6-x').forEach(e=>e.remove());if(!stEd){t.appendChild(dm6Sp());t.appendChild(dm6Mk());}}
+  const ed=$('st_edit');if(stEd&&ed){const li=ed.querySelector('button[onclick="liOpen()"]');if(li)li.style.display=demoOn()?'none':'';
+   const back=ed.querySelector('[data-back]');const host=back&&back.parentElement;if(host){host.querySelectorAll('.dm6-x').forEach(e=>e.remove());host.appendChild(dm6Mk());}}}
+ if(page==='sales'){const t=$('sl_tabs');if(t){t.querySelectorAll('.dm6-x').forEach(e=>e.remove());if(t.style.display!=='none'){t.appendChild(dm6Sp());t.appendChild(dm6Mk());}}}}
+(function(){
+ const _render=render;render=function(){dm6Sync();const r=_render.apply(this,arguments);if(DM6_PAGES.includes(page))dm6Bars();return r;};
+ if(typeof renderEditor==='function'){const _re=renderEditor;renderEditor=function(){dm6Sync();const r=_re.apply(this,arguments);if(page==='stmt')dm6Bars();return r;};}
+ const _save=save;save=function(){return dm6RealDo(()=>_save.apply(this,arguments));};
+ const _payload=payload;payload=function(){return dm6RealDo(()=>_payload.apply(this,arguments));};
+ const _load=load;load=function(){return dm6RealDo(()=>_load.apply(this,arguments));};
+ kpiGoOrder=function(id){if(kpiDemo){go('prod');if(id&&orders.some(o=>o.id===id))openDetail(id);return;}if(!id)return;go('prod');if(typeof openDetail==='function')openDetail(id);};
+ kpiGoBill=function(key){if(kpiDemo){go('sales');slSetTab('bill');return;}if(!key)return;if(typeof blOpen==='function')blOpen(key);};
+ kpiGoUnpaid=function(){go('sales');if(typeof slSetTab==='function')slSetTab('unpaid');};
+ const allow=el=>{
+  if(el.closest('.dm-bar,.kpi-toggle,.tabs .tab,[data-back]'))return true;
+  if(el.closest('thead th'))return true;
+  const inp=el.closest('input,select');
+  if(inp&&(inp.tagName==='SELECT'||/^(text|search|)$/.test(inp.type))&&inp.closest('.filters'))return true;
+  const b=el.closest('button,.pkx');
+  if(b){const t=(b.textContent||'').trim();
+   if(b.classList.contains('pkx')||/^◀/.test(t)||t==='닫기')return true;
+   if(b.id==='blym_btn'||b.closest('#tfymp'))return true;
+   return false;}
+  if(el.closest('tr.r'))return true;
+  return !el.closest('input,textarea,select,a,label,[contenteditable]');};
+ const guard=e=>{if(!dm6Sw)return;const t=e.target;if(!(t instanceof Element))return;
+  const inPage=t.closest('#p_prod,#p_sales,#p_stmt');const dlg=t.closest('dialog');
+  if(!inPage&&!dlg)return;
+  if(e.type==='mousedown'&&t.closest('.filters input,.filters select'))return;
+  if(allow(t))return;
+  e.preventDefault();e.stopImmediatePropagation();if(e.type==='click'||e.type==='change'||e.type==='dblclick')toast('예시 데이터에서는 저장하지 않아요');};
+ ['click','input','change','blur','dblclick','paste','drop','mousedown'].forEach(t=>document.addEventListener(t,guard,true));
+})();
