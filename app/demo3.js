@@ -113,32 +113,3 @@ function dmTrTabs(){document.querySelectorAll('#p_testrpt .tabs .tab').forEach(b
   e.preventDefault();e.stopImmediatePropagation();if(e.type==='click'||e.type==='change'||e.type==='blur')toast('예시 데이터에서는 저장하지 않아요');};
  ['click','input','change','blur','dblclick','mousedown'].forEach(t=>document.addEventListener(t,guard,true));
 })();
-
-// ===== 데모 모드: 예시 데이터가 없는 메뉴는 실제 데이터 대신 가림 화면 =====
-const DEMO_READY=['dash','reqs','testrpt']; // 예시 데이터가 있는 메뉴 (나중에 여기에 추가)
-const DEMO_LINKS=[['dash','대시보드'],['reqs','요청함'],['testrpt','TEST REPORT']];
-const demoCovered=()=>demoOn()&&!DEMO_READY.includes(page);
-function demoCoverApply(){const on=demoCovered();document.body.classList.toggle('dmcov',on);
- let el=$('dm_cover');
- if(!el){el=document.createElement('div');el.id='dm_cover';$('main').appendChild(el);}
- if(!on){el.style.display='none';return;}
- el.style.display='flex';
- el.innerHTML='<div class="dm-bar dm-cover-bar">'+demoBar()+'</div><div class="dm-cover-mid"><div class="dm-cover-t">예시 데이터 없음</div><div class="dm-cover-l">'
-  +DEMO_LINKS.map(([p,l])=>'<button type="button" onclick="go(\''+p+'\')">'+l+'</button>').join('')+'</div></div>';
- document.querySelectorAll('dialog[open]').forEach(d=>{try{d.close();}catch(e){}});
- document.querySelectorAll('body > .wfpop, body > [data-pop]').forEach(p=>{p.remove();});
- const ae=document.activeElement;if(ae&&ae!==document.body&&ae.blur)ae.blur();}
-(function(){
- const _sm=HTMLDialogElement.prototype.showModal;
- HTMLDialogElement.prototype.showModal=function(){if(demoCovered())return;return _sm.apply(this,arguments);};
- const _sh=HTMLDialogElement.prototype.show;
- HTMLDialogElement.prototype.show=function(){if(demoCovered())return;return _sh.apply(this,arguments);};
- if(typeof toast==='function'){const _t=toast;toast=function(m){if(demoOn()&&(demoCovered()||!String(m??'').includes('예시')))return;return _t.apply(this,arguments);};}
- const _r=render;render=function(){const r=_r.apply(this,arguments);demoCoverApply();return r;};
- const _g=go;go=function(){const r=_g.apply(this,arguments);demoCoverApply();return r;};
- const _k=kpiToggleDemo;kpiToggleDemo=function(){const r=_k.apply(this,arguments);demoCoverApply();return r;};
- // 가림 화면에서는 실제 데이터를 바꾸는 키 입력(입력·삭제·실행 취소 등) 차단, 데모 중에는 실행 취소/다시 실행 차단
- window.addEventListener('keydown',e=>{if(!demoOn())return;const k=String(e.key||'').toLowerCase(),cz=(e.ctrlKey||e.metaKey)&&!e.altKey&&(k==='z'||k==='y');
-  if(cz||demoCovered()&&!['escape','tab','arrowup','arrowdown','arrowleft','arrowright','control','shift','alt','meta'].includes(k)){e.preventDefault();e.stopImmediatePropagation();}},true);
- demoCoverApply();
-})();
