@@ -42,7 +42,51 @@ function trOpen(id){const x=id?trs.find(t=>t.id===id):{name:'',lab:'',no:'',recv
  <datalist id="trlabs">${labs.map(v=>`<option value="${esc(v)}">`).join('')}</datalist><datalist id="trress">${ress.map(v=>`<option value="${esc(v)}">`).join('')}</datalist>
  ${id&&x.imp?'<div class="muted" style="font-size:12px">엑셀에서 가져온 행이라 다시 가져오면 엑셀 내용으로 바뀝니다.</div>':''}</div>`;
  $('dfoot').innerHTML=`${id?`<button class="d" onclick="trDel('${id}')">삭제</button>`:''}<button class="p" onclick="trSave('${id||''}')">저장</button><button onclick="dlg.close()">취소</button>`;
- if(!dlg.open)dlg.showModal();setTimeout(()=>$('tr_name').focus(),0)}
+ if(!dlg.open)dlg.showModal();trMemoAuto();setTimeout(()=>$('tr_name').focus(),0)}
+function trMemoAuto(){
+ const el=$('tr_memo'),b=$('dbody'),f=el.closest('.trform'),cs=getComputedStyle(el),bs=getComputedStyle(b);
+ const border=parseFloat(cs.borderTopWidth)+parseFloat(cs.borderBottomWidth),pad=parseFloat(bs.paddingTop)+parseFloat(bs.paddingBottom);
+ el.style.resize='vertical';el.style.flex='none';
+ const min=el.getBoundingClientRect().height;
+ let manual=0,setH=min,last=el.value,lastW=el.offsetWidth,cap=0;
+ const overflow=()=>{el.style.overflowY=el.scrollHeight>el.clientHeight+1?'auto':'hidden'};
+ const remember=()=>{const h=el.getBoundingClientRect().height;if(h&&Math.abs(h-setH)>1.5){manual=h>min+1.5?h:0;setH=h}};
+ const fit=()=>{
+  if(!el.isConnected||!dlg.open)return;
+  remember();
+  const top=b.scrollTop;
+  const chrome=$('dt').getBoundingClientRect().height+$('dfoot').getBoundingClientRect().height;
+  const room=window.innerHeight-chrome-16;
+  b.style.setProperty('--tr-body',room+'px');
+  const others=f.getBoundingClientRect().height-el.getBoundingClientRect().height;
+  cap=Math.max(min,Math.floor(room-pad-others-1));
+  el.style.maxHeight='none';el.style.height=min+'px';el.style.overflowY='hidden';
+  const need=el.scrollHeight+border;
+  const h=Math.min(cap,Math.max(min,manual,need));
+  el.style.height=h+'px';el.style.maxHeight=cap+'px';el.style.minHeight=min+'px';
+  setH=el.getBoundingClientRect().height;last=el.value;lastW=el.offsetWidth;
+  overflow();b.scrollTop=top;
+ };
+ fit();
+ el.addEventListener('input',fit);
+ el.addEventListener('change',()=>{if(el.value!==last)fit()});
+ const later=()=>setTimeout(()=>{if(el.isConnected&&el.value!==last)fit()},0);
+ ['paste','cut','drop','keyup','compositionend'].forEach(ev=>el.addEventListener(ev,later));
+ const winResize=()=>{if(!el.isConnected||!dlg.open){clean();return}fit()};
+ const ro=new ResizeObserver(()=>{
+  if(!el.isConnected){clean();return}
+  if(!dlg.open)return;
+  if(el.offsetWidth!==lastW){fit();return}
+  remember();
+  const others=f.getBoundingClientRect().height-el.getBoundingClientRect().height;
+  const chrome=$('dt').getBoundingClientRect().height+$('dfoot').getBoundingClientRect().height;
+  const c=Math.max(min,Math.floor(window.innerHeight-chrome-16-pad-others-1));
+  if(Math.abs(c-cap)>2)fit();else overflow();
+ });
+ const clean=()=>{ro.disconnect();window.removeEventListener('resize',winResize);dlg.removeEventListener('close',closed)};
+ const closed=()=>{if(!dlg.open||!el.isConnected)clean()};
+ window.addEventListener('resize',winResize);dlg.addEventListener('close',closed);ro.observe(el);ro.observe(f);
+}
 function trSave(id){const o={};TR_F.forEach(([k])=>o[k]=$('tr_'+k).value);if(!o.name.trim())return uiAlert('품명 (의뢰명)을 입력하세요.');
  if(id){const i=trs.findIndex(t=>t.id===id);if(i<0)return;trs[i]=normTr({...trs[i],...o,example:false,updated:now()})}else trs.push(normTr({...o,updated:now()}));
  save();dlg.close();render();toast(id?'수정했어요':'추가했어요')}
