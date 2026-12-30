@@ -154,9 +154,9 @@ function rqRun(P){const req=P.req,ctx={stmtIds:[],attach:[],ctPend:{},lastShip:{
   rqExtra(a,['type','comment',...(RQ_KEYS[a.type]||[])],'동작',it);try{RQ_H[a.type](a,it,ctx,req,P)}catch(e){it.errors.push('처리 중 오류: '+(e&&e.message||e))}return it});
  return {top,items,ctx,nerr:top.length+items.reduce((s,x)=>s+x.errors.length,0)}}
 const rqClone=v=>JSON.parse(JSON.stringify(v));
-function rqSnap(){return {orders,stmts,sales,prices,qualities,trs,bills,contacts,receivables,stock,stockUpdated,stEd}}
-function rqWork(){orders=rqClone(orders);stmts=rqClone(stmts);sales=rqClone(sales);prices=rqClone(prices);qualities=rqClone(qualities);trs=rqClone(trs);bills=rqClone(bills);contacts=rqClone(contacts);receivables=rqClone(receivables);stock=rqClone(stock)}
-function rqRestore(s){orders=s.orders;stmts=s.stmts;sales=s.sales;prices=s.prices;qualities=s.qualities;trs=s.trs;bills=s.bills;contacts=s.contacts;receivables=s.receivables;stock=s.stock;stockUpdated=s.stockUpdated;stEd=s.stEd}
+function rqSnap(){return {custs,bizRegs,wnNotes,wnTasks,owReqs,docs,invoices,orders,stmts,sales,prices,qualities,trs,bills,contacts,receivables,stock,stockUpdated,stEd}}
+function rqWork(){custs=rqClone(custs);bizRegs=rqClone(bizRegs);wnNotes=rqClone(wnNotes);wnTasks=rqClone(wnTasks);owReqs=rqClone(owReqs);docs=rqClone(docs);invoices=rqClone(invoices);orders=rqClone(orders);stmts=rqClone(stmts);sales=rqClone(sales);prices=rqClone(prices);qualities=rqClone(qualities);trs=rqClone(trs);bills=rqClone(bills);contacts=rqClone(contacts);receivables=rqClone(receivables);stock=rqClone(stock)}
+function rqRestore(s){custs=s.custs;bizRegs=s.bizRegs;wnNotes=s.wnNotes;wnTasks=s.wnTasks;owReqs=s.owReqs;docs=s.docs;invoices=s.invoices;orders=s.orders;stmts=s.stmts;sales=s.sales;prices=s.prices;qualities=s.qualities;trs=s.trs;bills=s.bills;contacts=s.contacts;receivables=s.receivables;stock=s.stock;stockUpdated=s.stockUpdated;stEd=s.stEd}
 function rqPreview(P){const s=rqSnap();try{rqWork();return rqRun(P)}finally{rqRestore(s)}}
 const rqSummary=(P,R)=>R.items.map(it=>`· ${it.title}: ${it.summary}${(it.alerts||[]).length?' [청구완료 청구서 수정]':''}`).join('\n');
 // ---- 카드에서 고치기: 원래 요청은 그대로 두고, 고친 actions 사본(rqEdits[file])으로 미리보기·적용 ----
