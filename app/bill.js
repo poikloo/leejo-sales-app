@@ -29,7 +29,8 @@ function blImport(raw){if(raw&&!Array.isArray(raw)&&(raw.bills||raw.billInfo))bl
 function blParty(){const s=typeof defSup==='function'&&defSup()||{};return {name:billInfo.name||s.name||'',ceo:billInfo.ceo||s.ceo||'',addr:billInfo.addr||s.addr||'',bank:billInfo.bank||'',holder:billInfo.holder||'',account:billInfo.account||''}}
 function blDate(s){return /^\d{4}-\d{2}-\d{2}$/.test(s||'')?s:''}
 // 매출 관리 단가
-function blPrice(o){const pick=l=>l.filter(x=>+x.unitPrice>0).sort((a,b)=>(b.date||String(b.year||'')).localeCompare(a.date||String(a.year||'')))[0];
+function blPrice(o){if(!blPC)return blPriceCore(o);if(!blPC.prices.has(o))blPC.prices.set(o,blPriceCore(o));return blPC.prices.get(o)}
+function blPriceCore(o){const pick=l=>l.filter(x=>+x.unitPrice>0).sort((a,b)=>(b.date||String(b.year||'')).localeCompare(a.date||String(a.year||'')))[0];
  const a=pick(sales.filter(x=>x.orderNo&&blNk(x.orderNo)===blNk(o.no)));if(a)return {price:+a.unitPrice,src:'오더 단가'};
  const b=pick(sales.filter(x=>blNk(x.client)===blNk(o.client)&&blNk(x.item)===blNk(o.item)));if(b)return {price:+b.unitPrice,src:'최근 단가'};return {price:0,src:''}}
 function blSpec(o){return [...new Set((o.lines||[]).map(l=>l.color).filter(Boolean))].join(', ')}
@@ -39,10 +40,16 @@ function blSlYm(x,o){if(blDate(x.date))return x.date.slice(0,7);const d=o?finalS
 // 납품 달별 청구: 매출 관리 행이 하나뿐이고 그 수량 = 최종 납품 합계인 오더는 납품한 달마다 따로 청구 (그 달 납품 수량 × 매출 단가). 아니면 null(매출 행 달에 한 줄)
 // 청구완료(잠금)된 청구서는 저장된 줄 그대로 두고, 잠기지 않은 달은 '전체 − 청구완료 청구서에 이미 든 수량'에서 자기 달 납품만큼 (이른 달부터).
 // 남는 수량(예전 방식으로 매출 행 달에 청구되던 몫이 잠긴 달에 없을 때)은 매출 행 달(잠기지 않았으면)에 더함 → 누락·중복 없음
-function blSplitBy(o,S){if(S.length!==1)return null;const x=S[0],F=finalShips(o).filter(s=>blDate(s.date)&&+s.qty),tot=F.reduce((a,s)=>a+(+s.qty||0),0),D={};F.forEach(s=>{const m=s.date.slice(0,7);D[m]=(D[m]||0)+(+s.qty||0)});
+// 거래처명 변경 미리보기 중에만 쓰는 계산 범위와 캐시
+let blPC=null;
+function blPCNew(names){return {names,skip:c=>!!names&&!names.has(blNk(c)),split:new Map(),locked:new Map(),owners:new Map(),prices:new Map()}}
+function blSplitBy(o,S){if(!blPC||S.length!==1)return blSplitByCalc(o,S);let m=blPC.split.get(o);if(!m){m=new Map();blPC.split.set(o,m)}
+ const x=S[0];if(!m.has(x))m.set(x,blSplitByCalc(o,S));return m.get(x)}
+function blSplitByCalc(o,S){if(S.length!==1)return null;const x=S[0],F=finalShips(o).filter(s=>blDate(s.date)&&+s.qty),tot=F.reduce((a,s)=>a+(+s.qty||0),0),D={};F.forEach(s=>{const m=s.date.slice(0,7);D[m]=(D[m]||0)+(+s.qty||0)});
  const ms=Object.keys(D).sort();if(ms.length<2||Math.abs((+x.qty||0)-tot)>1e-6)return null;
  const ids=new Set(o.procs.flatMap(p=>p.ships.map(s=>s.id)).concat((o.dlv||[]).map(s=>s.id))),c=blNk(o.client),LK=new Set();let lq=0;
- Object.values(bills).forEach(b=>{if(!(b.locked&&b.frozen&&blNk(b.client)===c))return;const L=(b.frozen.lines||[]).filter(l=>blBase(l.ref)===o.id);
+ let B;if(blPC){if(!blPC.locked.has(c))blPC.locked.set(c,Object.values(bills).filter(b=>b.locked&&b.frozen&&blNk(b.client)===c));B=blPC.locked.get(c)}else B=Object.values(bills);
+ B.forEach(b=>{if(!(b.locked&&b.frozen&&blNk(b.client)===c))return;const L=(b.frozen.lines||[]).filter(l=>blBase(l.ref)===o.id);
   if(L.length||(b.frozen.ships||[]).some(s=>ids.has(s.id))){LK.add(b.ym);L.forEach(l=>lq+=+l.qty||0)}});
  const lockM=m=>LK.has(m)||(b=>b&&b.locked)(bills[blOwner(m,o.client,o.id)]);
  let rem=tot-lq;const P={};ms.forEach(m=>{if(lockM(m))return;const q=Math.max(0,Math.min(D[m],rem));P[m]=q;rem-=q});
@@ -51,10 +58,14 @@ function blSplitBy(o,S){if(S.length!==1)return null;const x=S[0],F=finalShips(o)
 const blCn=s=>String(s||'').replace(/\s+/g,'').toLowerCase();
 function blShipOwn(TX,M){if(M.length<2)return TX.map(()=>-1);const C=M.map(x=>blCn(x.color));
  return TX.map(t=>{const m=blCn(t);if(!m)return -1;let bl=0,B=[];C.forEach((c,i)=>{if(!c||!(m.includes(c)||(m.length>=2&&c.includes(m))))return;if(c.length>bl){bl=c.length;B=[i]}else if(c.length===bl)B.push(i)});return B.length===1?B[0]:-1})}
-function blAuto0(ym){const R={},add=(c,e)=>(R[c]=R[c]||[]).push(e),ON=new Set();
+function blPCData(){if(blPC.data)return blPC.data;const ON=new Set(),SI=new Map();
+ orders.forEach(o=>{if(!o.client)return;const k=blNk(o.no);if(k)ON.add(k)});
+ sales.forEach(x=>{const k=blNk(x.orderNo);if(!k)return;const l=SI.get(k);if(l)l.push(x);else SI.set(k,[x])});
+ return blPC.data={ON,SI,orders:orders.filter(o=>o.client&&!blPC.skip(o.client)),sales:sales.filter(x=>x.client&&!blPC.skip(x.client)),xm:blXmAllRaw(),bills:Object.values(bills)}}
+function blAuto0(ym){const PC=blPC?blPCData():null,R={},add=(c,e)=>(R[c]=R[c]||[]).push(e),ON=PC?PC.ON:new Set();
  // 매출 행을 오더번호로 한 번만 묶어 둠 (오더마다 매출 전체를 훑으면 오더×매출×달 수만큼 느려짐)
- const SI=new Map();sales.forEach(x=>{const k=blNk(x.orderNo);if(!k)return;const l=SI.get(k);if(l)l.push(x);else SI.set(k,[x])});
- orders.forEach(o=>{if(!o.client)return;const sh=finalShips(o).filter(s=>blDate(s.date).slice(0,7)===ym&&+s.qty),k=blNk(o.no);if(k)ON.add(k);
+ const SI=PC?PC.SI:new Map();if(!PC)sales.forEach(x=>{const k=blNk(x.orderNo);if(!k)return;const l=SI.get(k);if(l)l.push(x);else SI.set(k,[x])});
+ (PC?PC.orders:orders).forEach(o=>{if(!o.client)return;const sh=finalShips(o).filter(s=>blDate(s.date).slice(0,7)===ym&&+s.qty),k=blNk(o.no);if(k)ON.add(k);
   const SH=sh.map(s=>({id:s.id,date:s.date,qty:+s.qty||0,item:o.item||o.no,orderNo:o.no,memo:s.memo||'',from:s.from||'',dest:s.dest||'',oid:o.id})).sort((a,b)=>a.date.localeCompare(b.date));
   const S=k?SI.get(k)||[]:[];
   const SP=S.length?blSplitBy(o,S):null;
@@ -72,13 +83,14 @@ function blAuto0(ym){const R={},add=(c,e)=>(R[c]=R[c]||[]).push(e),ON=new Set();
   // 이 달 발주 · 출고 없음: 줄 없이 '출고 없음' 청구서로만 보이게 하는 자리표(ref 'n:오더'). 삭제 시 제외되어 사라지고 '제외됨'에서 되돌림
   if(!sh.length){if((o.date||'').slice(0,7)===ym)add(o.client,{ref:'n:'+o.id,noShip:1,shipOnly:1,orderNo:o.no,item:o.item||o.no,qty:0,ships:[]});return}
   const p=blPrice(o);add(o.client,{ref:o.id,orderNo:o.no,item:o.item||o.no,spec:blSpec(o),unit:o.unit||'YD',qty:SH.reduce((a,s)=>a+s.qty,0),price:p.price,priceSrc:p.src,ships:SH})});
- sales.forEach(x=>{if(!x.client||(x.orderNo&&ON.has(blNk(x.orderNo)))||blSlYm(x)!==ym)return;
+ (PC?PC.sales:sales).forEach(x=>{if(!x.client||(x.orderNo&&ON.has(blNk(x.orderNo)))||blSlYm(x)!==ym)return;
   add(x.client,{ref:'s:'+x.id,orderNo:x.orderNo,item:x.item||x.fabric||'-',spec:x.color,unit:'YD',qty:+x.qty||0,price:x.sample?0:+x.unitPrice||0,sample:!!x.sample,priceSrc:x.sample?'샘플':'매출 / 청구서',sl:1,ships:[]})});return R}
 // ---- 다른 달로 나눈 자동 줄 (청구서 b.xm=[{id,ym:원래 달,ref:원래 ref}]) ----
 // 원래 달: 그 줄은 청구에서 빠지고(출고는 그대로) '제외됨'에 'N월로 옮김'으로 보임 → 되돌리기 = 옮기기 취소
 // b.ym 달: 같은 매출 행 값 그대로 매출 연동 줄(ref '원래ref|@원래달')로 들어옴 → 매출 관리를 고치면 따라 바뀌고, 자동 계산을 다시 해도 원래 달로 돌아가지 않음
 const blXRef=(ref,ym)=>ref+'|@'+ym,blXOf=ref=>{const m=/^(.*)\|@(\d{4}-\d{2})$/.exec(String(ref||''));return m?{ref:m[1],ym:m[2]}:null};
-function blXmAll(){const R=[];Object.values(bills).forEach(b=>(b.xm||[]).forEach(x=>R.push({...x,key:b.id,tym:b.ym,client:b.client})));return R}
+function blXmAll(){return blPC?blPCData().xm:blXmAllRaw()}
+function blXmAllRaw(){const R=[];Object.values(bills).forEach(b=>(b.xm||[]).forEach(x=>R.push({...x,key:b.id,tym:b.ym,client:b.client})));return R}
 function blXFind(L,ref){return L.find(a=>!a.shipOnly&&a.ref===ref)||(String(ref).includes('|')?null:L.find(a=>!a.shipOnly&&blBase(a.ref)===ref&&L.filter(x=>!x.shipOnly&&blBase(x.ref)===ref).length===1))}
 function blAuto(ym){const R=blAuto0(ym),X=blXmAll().filter(x=>x.ym!==x.tym&&(x.ym===ym||x.tym===ym));if(!X.length)return R;
  X.filter(x=>x.ym===ym).forEach(x=>{const a=blXFind(R[x.client]||[],x.ref);if(a&&!a.mvTo)a.mvTo={ym:x.tym,key:x.key,id:x.id,at:x.at}});
@@ -96,10 +108,12 @@ const blBase=r=>String(r||'').split('|')[0];
 function blBill(key){if(bills[key])return bills[key];const ym=key.slice(0,7),c=key.slice(8).replace(/#auto$/,'');return blNormBill({id:key,ym,client:c})}
 // 그 달 · 거래처의 자동 줄을 받는 청구서: 기본 청구서(자동 줄 켜짐), 기본 청구서가 자동 줄을 껐으면 '월|거래처#auto'
 function blHome(ym,c){const P=blKey(ym,c);return !bills[P]||bills[P].auto?P:P+'#auto'}
-function blGroup(ym,c){const H=blHome(ym,c),L=Object.values(bills).filter(b=>b.ym===ym&&b.client===c);if(!L.some(b=>b.id===H))L.push(blBill(H));
+function blGroup(ym,c){const H=blHome(ym,c),L=(blPC?blPCData().bills:Object.values(bills)).filter(b=>b.ym===ym&&b.client===c);if(!L.some(b=>b.id===H))L.push(blBill(H));
  return L.sort((a,b)=>(blIsPrim(b)-blIsPrim(a))||a.created.localeCompare(b.created)||a.id.localeCompare(b.id))}
 // 자동 줄(ref)이 어느 청구서에 속하는지: 나눈 청구서의 own[]에 있으면 그 청구서 (매출 행이 늘거나 줄어 ref가 '오더' ↔ '오더|매출행'으로 바뀌어도 같은 오더면 따라감), 없으면 기본 청구서
-function blOwner(ym,c,ref){const H=blHome(ym,c),L=Object.values(bills).filter(b=>b.ym===ym&&b.client===c&&b.id!==H&&!blIsPrim(b)&&b.auto&&b.own.length);
+function blOwner(ym,c,ref){const H=blHome(ym,c);let L;
+ if(blPC){const k=JSON.stringify([ym,c,H]);if(!blPC.owners.has(k))blPC.owners.set(k,Object.values(bills).filter(b=>b.ym===ym&&b.client===c&&b.id!==H&&!blIsPrim(b)&&b.auto&&b.own.length));L=blPC.owners.get(k)}
+ else L=Object.values(bills).filter(b=>b.ym===ym&&b.client===c&&b.id!==H&&!blIsPrim(b)&&b.auto&&b.own.length);
  const x=L.find(b=>b.own.includes(ref))||L.find(b=>b.own.some(r=>blBase(r)===blBase(ref)));return x?x.id:H}
 const blLabel=b=>b.label||(blIsPrim(b)?'':/#auto$/.test(b.id)?'자동':'나눔');
 // 화면용 청구서 (잠금 시 고정본)
@@ -132,7 +146,7 @@ function blView(key,A0){const b=blBill(key),ym=b.ym,client=b.client,Am=A0||blAut
 let blAC=null;function blAutoC(ym){if(!blAC){blAC=new Map();queueMicrotask(()=>{blAC=null})}if(!blAC.has(ym))blAC.set(ym,blAuto(ym));return blAC.get(ym)}
 function blIsExcl(ym,c,ref){return Object.values(bills).some(b=>b.ym===ym&&b.client===c&&b.lines.some(l=>l.src==='auto'&&l.ref===ref&&l.removed))}
 // 중복 의심: 같은 거래처 · 같은 오더가 다른 달 청구서에 수동 줄로 있고, 그 오더의 자동 줄도 살아 있음
-function blDupWarn(b,lines,warn){const c=b.client,nk=blNk(c),fq=n=>(+n||0).toLocaleString('ko-KR');
+function blDupWarn(b,lines,warn){if(blPC)return;const c=b.client,nk=blNk(c),fq=n=>(+n||0).toLocaleString('ko-KR');
  lines.filter(l=>l.src==='auto'&&l.orderNo&&!b.locked).forEach(l=>{const M=[];Object.values(bills).forEach(x=>{if(x.ym===b.ym||blNk(x.client)!==nk)return;x.lines.forEach(m=>{if(m.src==='manual'&&blNk(m.orderNo)===blNk(l.orderNo))M.push({ym:x.ym,qty:m.qty})})});
   if(M.length)warn.push({t:`중복 의심: ${l.orderNo} — ${M.map(m=>`${blYmTxt(m.ym)} 청구서 수동 줄 ${fq(m.qty)}${+m.qty===+l.qty?' (수량 같음)':''}`).join(', ')}`,c:'wn',dup:l.ref})});
  const man=lines.filter(l=>l.src==='manual'&&l.orderNo);if(!man.length)return;
@@ -157,8 +171,8 @@ async function blExclBack(ym,key,P){const XL=P.map(([,id])=>String(id).startsWit
  let n=0;P.forEach(([k,id])=>{if(String(id).startsWith('mv:')){if(blXBack(String(id).slice(3)))n++;return}const b=bills[k];if(!b)return;const i=b.lines.findIndex(l=>l.id===id&&l.excl);if(i>=0){b.lines.splice(i,1);n++}});if(!n)return;save();render();
  if(blExclList(ym,key||'').length)blExclUi(ym,key||'');else dlg.close();toast(`${n}줄을 되돌렸어요 — 다시 청구 대상이에요`)}
 function blMonth(ym){return blMonthAll(ym).filter(v=>!v.allExcl)}
-function blMonthAll(ym){const A0=blAuto(ym),ks=new Set([...Object.keys(A0).map(c=>blHome(ym,c)),...Object.values(bills).filter(b=>b.ym===ym).map(b=>b.id)]);
- return [...ks].map(k=>blView(k,A0)).map(v=>(v.n=blGroup(ym,v.client).length,v)).filter(v=>!(v.empty&&v.n>1&&!bills[v.key])).sort((a,b)=>a.client.localeCompare(b.client,'ko')||(b.prim-a.prim)||a.b.created.localeCompare(b.b.created))}
+function blMonthAll(ym){const A0=blAuto(ym),ks=new Set([...Object.keys(A0).map(c=>blHome(ym,c)),...(blPC?blPCData().bills:Object.values(bills)).filter(b=>b.ym===ym&&(!blPC||!blPC.skip(b.client)||!blPC.names)).map(b=>b.id)]);
+ return [...ks].filter(k=>{if(!blPC||!blPC.names)return true;const c=bills[k]?bills[k].client:k.slice(8).replace(/#auto$/,'');return !blPC.skip(c)}).map(k=>blView(k,A0)).map(v=>(v.n=blGroup(ym,v.client).length,v)).filter(v=>!(v.empty&&v.n>1&&!bills[v.key])).sort((a,b)=>a.client.localeCompare(b.client,'ko')||(b.prim-a.prim)||a.b.created.localeCompare(b.b.created))}
 function blAllMonths(){const s=new Set(Object.values(bills).map(b=>b.ym));orders.forEach(o=>{if(o.date)s.add(o.date.slice(0,7));o.procs.forEach(p=>p.ships.forEach(x=>blDate(x.date)&&s.add(x.date.slice(0,7))));(o.dlv||[]).forEach(x=>blDate(x.date)&&s.add(x.date.slice(0,7)))});sales.forEach(x=>blDate(x.date)&&s.add(x.date.slice(0,7)));return [...s].filter(x=>/^\d{4}-\d{2}$/.test(x)).sort()}
 function blPending(){const cur=blCurYm();return blAllMonths().filter(m=>m<cur).flatMap(m=>blMonth(m)).filter(v=>v.status==='todo'&&v.T.tot>0)}
 const blYmTxt=ym=>ym?`${ym.slice(0,4)}년 ${+ym.slice(5)}월`:'';
